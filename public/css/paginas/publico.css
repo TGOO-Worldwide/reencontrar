@@ -21,7 +21,11 @@
   position: absolute; inset: 0; z-index: -2;
   width: 100%; height: 100%;
   object-fit: cover; object-position: 70% 50%;
+  opacity: 0; transition: opacity .9s ease;
 }
+/* Dois vídeos alternam (estudante e estudante): só o ativo está visível, com transição suave */
+.heroi__video--ativo { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .heroi__video { transition: none; } }
 /* Véu: no telemóvel escurece de baixo para cima, porque o texto fica em baixo */
 .heroi__veu {
   position: absolute; inset: 0; z-index: -1;
@@ -68,6 +72,25 @@
    no hero, ao lado de "Procurar", diluía a hierarquia. Fica só "Ver achados". */
 @media (max-width: 767px) {
   .heroi__perdi { display: none; }
+
+  /* Telemóvel: o vídeo ocupa o ecrã todo (abaixo do cabeçalho de 56px) e o texto fica
+     compacto em baixo, sobre um véu só na parte de baixo — o rosto e o telemóvel ficam livres. */
+  .heroi__palco { min-height: calc(100vh - 56px); min-height: calc(100svh - 56px); }
+  .heroi__palco--sem-video { min-height: 0; }
+  .heroi__video { object-position: 68% 30%; }
+  .heroi__veu {
+    background: linear-gradient(to top,
+      rgba(11, 31, 63, .94) 0%, rgba(11, 31, 63, .72) 26%, rgba(11, 31, 63, 0) 52%);
+  }
+  .heroi__texto { padding-block: 0 var(--e-4); }
+  /* Só o essencial: título, pesquisa e o atalho para os achados */
+  .heroi__etiqueta, .heroi__lead { display: none; }
+  .heroi__titulo { font-size: 28px; line-height: 34px; margin-bottom: var(--e-3); }
+  .heroi__pesquisa { height: 48px; margin-bottom: var(--e-2); }
+  .heroi__acoes .botao {
+    min-height: 40px; padding-block: 0; font-size: 14px;
+    background: transparent; border-color: transparent; justify-content: flex-start; padding-inline: 0;
+  }
 }
 
 @media (min-width: 768px) {

@@ -24,9 +24,15 @@
     <!-- Hero: palco azul-marinho com vídeo. Se o vídeo/poster ainda não existirem, fica só o fundo. -->
     <section class="heroi" aria-labelledby="heroi-titulo">
       <div class="heroi__palco palco">
-        <video class="heroi__video" id="heroi-video" autoplay muted loop playsinline preload="metadata"
+        <!-- Dois vídeos alternam: A (estudante, Kling) e B (estudante, Seedance). WebM leve primeiro, MP4 de reserva. -->
+        <video class="heroi__video heroi__video--ativo" id="heroi-video" autoplay muted playsinline preload="auto"
                poster="/media/hero-poster.jpg" aria-hidden="true" tabindex="-1">
+          <source src="/media/hero.webm" type="video/webm">
           <source src="/media/hero.mp4" type="video/mp4">
+        </video>
+        <video class="heroi__video" id="heroi-video-b" muted playsinline preload="none"
+               aria-hidden="true" tabindex="-1">
+          <source src="/media/hero-b.mp4" type="video/mp4">
         </video>
         <div class="heroi__veu" aria-hidden="true"></div>
 
@@ -121,23 +127,54 @@
     // ---------- Hero: vídeo só se o utilizador não pediu menos movimento ----------
     (function prepararVideo() {
       const video = $('heroi-video');
+      const videoB = $('heroi-video-b');
       const palco = video.closest('.heroi__palco');
       const semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
       let falhou = false; // o ficheiro não existe: nunca se mostra
+      let atual = video;  // o vídeo que está a tocar agora
+
+      // Alternância: quando um vídeo acaba, o outro começa do início e aparece por cima (transição de opacidade).
+      // Se o vídeo B não carregar, o A repete sozinho.
+      let bFalhou = false;
+      videoB.addEventListener('error', () => { bFalhou = true; }, true);
+      const trocar = () => {
+        if (semMovimento.matches) return;
+        const seguinte = (atual === video && !bFalhou) ? videoB : video;
+        if (seguinte === atual) { atual.currentTime = 0; atual.play().catch(() => {}); return; }
+        if (seguinte.preload === 'none') { seguinte.preload = 'auto'; seguinte.load(); }
+        seguinte.currentTime = 0;
+        seguinte.play().then(() => {
+          seguinte.classList.add('heroi__video--ativo');
+          atual.classList.remove('heroi__video--ativo');
+          atual = seguinte;
+        }).catch(() => { atual.currentTime = 0; atual.play().catch(() => {}); });
+      };
+      video.addEventListener('ended', trocar);
+      videoB.addEventListener('ended', trocar);
+      // Começa a carregar o B a meio do A, para a troca ser imediata
+      video.addEventListener('timeupdate', () => {
+        if (videoB.preload === 'none' && video.currentTime > 3) { videoB.preload = 'auto'; videoB.load(); }
+      });
+
       // Sem vídeo o palco encolhe (classe --sem-video), para a galeria subir no ecrã
-      const esconder = () => { video.pause(); video.classList.add('oculto'); palco.classList.add('heroi__palco--sem-video'); };
+      const esconder = () => {
+        video.pause(); videoB.pause();
+        video.classList.add('oculto'); videoB.classList.add('oculto');
+        palco.classList.add('heroi__palco--sem-video');
+      };
       const mostrar = () => {
         if (falhou) return;
-        video.classList.remove('oculto');
+        video.classList.remove('oculto'); videoB.classList.remove('oculto');
         palco.classList.remove('heroi__palco--sem-video');
-        video.play().catch(() => {});
+        atual.play().catch(() => {});
       };
       const falha = () => { falhou = true; esconder(); };
       if (semMovimento.matches) esconder();
       // Se o utilizador mudar a preferência com a página aberta, segue-a nos dois sentidos
       semMovimento.addEventListener?.('change', e => { if (e.matches) esconder(); else mostrar(); });
       // Se o ficheiro ainda não existe, fica só o fundo azul-marinho (sem ícone de vídeo partido)
-      video.querySelector('source').addEventListener('error', falha);
+      // (só a ÚLTIMA fonte conta: se o WebM falhar, o browser ainda tenta o MP4)
+      [...video.querySelectorAll('source')].pop().addEventListener('error', falha);
       video.addEventListener('error', falha);
       // O erro pode ter acontecido antes deste código correr
       if (video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) falha();
