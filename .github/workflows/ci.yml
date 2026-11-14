@@ -1,5 +1,6 @@
-# Roda em todo push/PR para que erros de build apareçam aqui no GitHub,
-# já que os desenvolvedores não têm acesso aos logs do servidor.
+# Corre em todo push/PR para que erros apareçam aqui no GitHub,
+# já que os programadores não têm acesso aos logs do servidor.
+# Faz o mesmo que a produção: aplica as migrações num Postgres e arranca o servidor.
 name: CI
 
 on:
@@ -10,18 +11,38 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      STORAGE_DIR: ./storage
+      PORT: 3000
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: package*.json
       - name: Instalar dependências
-        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
-      - name: Checar tipos
-        run: npm run typecheck
-      - name: Build
-        run: npm run build
+        run: npm ci
+      - name: Verificar sintaxe
+        run: npm run check
+      - name: Aplicar migrações
+        run: npm run db:migrar
+      - name: Carregar dados de teste
+        run: npm run db:seed
+      - name: Arrancar e testar /api/health
+        run: |
+          node src/server.js &
+          for i in $(seq 1 20); do curl -fsS http://localhost:3000/api/health && exit 0; sleep 1; done
+          exit 1
+      - name: Construir imagem Docker
+        run: docker build -t reencontrar .

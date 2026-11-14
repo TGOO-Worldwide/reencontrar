@@ -1,9 +1,11 @@
 node_modules
-.next
-out
 .env
 .env.local
-*.tsbuildinfo
 npm-debug.log*
 .DS_Store
+# Pasta persistente local (fotos enviadas, segredo JWT gerado)
 storage
+# Base de dados local do "npm run db:local"
+.pglite
+# Configuração local do Claude Code
+.claude
