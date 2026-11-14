@@ -11,7 +11,8 @@
     "db:up": "docker compose up -d db",
     "db:local": "pglite-server --db=./.pglite --port=5432 --max-connections=10",
     "db:migrar": "node scripts/migrar.js",
-    "db:seed": "node scripts/seed.js"
+    "db:seed": "node scripts/seed.js",
+    "admin:criar": "node scripts/criar-admin.js"
   },
   "author": "Salvador Carvalho & Max Oliveira",
   "license": "ISC",

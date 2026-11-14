@@ -3,39 +3,302 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Os meus pedidos — Achados & Perdidos</title>
+  <title>Os meus pedidos — Reencontrar</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon-32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/css/estilo.css">
+  <link rel="stylesheet" href="/css/paginas/aluno.css">
 </head>
-<body>
+<body class="pagina-conta">
+  <a class="sr-only saltar" href="#conteudo">Saltar para o conteúdo</a>
   <header class="topo" id="topo"></header>
-  <main class="contentor pagina" style="max-width:820px">
-    <h1>Os meus pedidos</h1>
-    <p class="subtitulo">Quando a secretaria aprovar um pedido, mostra este código (ou o QR Code) para levantar o objeto.</p>
-    <div id="lista" style="display:grid;gap:14px"></div>
+
+  <main class="contentor pagina conta" id="conteudo">
+    <div class="conta__cabecalho">
+      <div>
+        <h1 class="conta__titulo">Os meus pedidos</h1>
+        <p class="conta__lead">Acompanha aqui o que perdeste. Quando a secretaria encontrar o teu objeto, aparece o código para o levantares.</p>
+      </div>
+      <a class="botao" href="/reportar.html">Perdi uma coisa</a>
+    </div>
+
+    <!-- Separadores "Em curso / Resolvidos" (estilo .separadores e .contador da base; padrão ARIA de tabs, setas mudam de separador) -->
+    <div class="separadores" role="tablist" aria-label="Pedidos de objetos perdidos">
+      <button type="button" role="tab" id="tab-curso" aria-controls="painel-curso" aria-selected="true">Em curso <span class="contador" id="n-curso" hidden></span></button>
+      <button type="button" role="tab" id="tab-resolvidos" aria-controls="painel-resolvidos" aria-selected="false" tabindex="-1">Resolvidos <span class="contador" id="n-resolvidos" hidden></span></button>
+    </div>
+    <!-- Sem aria-live: o aviso() da base já põe role="status"/"alert" na mensagem -->
+    <div id="aviso-pedidos"></div>
+    <section class="conta__painel" role="tabpanel" id="painel-curso" aria-labelledby="tab-curso" tabindex="0"></section>
+    <section class="conta__painel" role="tabpanel" id="painel-resolvidos" aria-labelledby="tab-resolvidos" tabindex="0" hidden></section>
+
+    <!-- Reclamações "Isto é meu!" sobre objetos da galeria -->
+    <section class="conta__reclamacoes" aria-labelledby="t-reclamacoes">
+      <h2 class="conta__subtitulo" id="t-reclamacoes">«Isto é meu!»</h2>
+      <p class="conta__nota">Objetos da galeria de achados que disseste serem teus.</p>
+      <div id="reclamacoes"></div>
+    </section>
   </main>
+
+  <!-- Confirmação de cancelamento (diálogo nativo: prende o foco e fecha com Esc) -->
+  <dialog class="dialogo" id="dialogo-cancelar" aria-labelledby="t-cancelar" aria-describedby="d-cancelar">
+    <form method="dialog">
+      <h2 id="t-cancelar">Cancelar este pedido?</h2>
+      <p id="d-cancelar">A secretaria deixa de procurar <strong id="cancelar-nome"></strong>. Se o encontrares, podes cancelar à vontade.</p>
+      <div id="aviso-cancelar"></div>
+      <div class="grupo-botoes">
+        <button class="botao botao--texto" value="nao" autofocus>Manter pedido</button>
+        <button class="botao botao--perigo" value="sim" id="confirmar-cancelar">Cancelar pedido</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="rodape" id="rodape"></footer>
 
   <script src="/vendor/lucide/lucide.min.js"></script>
   <script src="/js/comum.js"></script>
   <script>
     desenharTopo('conta');
-    if (!Sessao.obter()) location.href = '/entrar.html?voltar=/conta.html';
+    if (typeof desenharRodape === 'function') desenharRodape();
+    if (!Sessao.obter()) location.replace('/entrar.html?voltar=/conta.html');
 
-    (async () => {
-      const pedidos = await api('/reclamacoes/minhas');
-      document.getElementById('lista').innerHTML = pedidos.length ? pedidos.map(p => `
-        <div class="painel" style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
-          <div style="flex:1;min-width:220px">
-            <span class="estado ${p.estado}">${p.estado}</span>
-            <h3 style="margin:10px 0 4px"><a href="/item.html?id=${p.item_id}">${seguro(p.titulo)}</a></h3>
-            ${p.estado === 'aprovada'
-              ? `<p style="margin:8px 0 0">Código de levantamento: <span class="codigo">${p.codigo_devolucao}</span></p>
-                 <p class="subtitulo" style="margin:6px 0 0;font-size:13px">Dirige-te à secretaria (9h–17h).</p>`
-              : `<p class="subtitulo" style="margin:0;font-size:14px">${p.estado === 'pendente' ? 'A secretaria vai analisar o teu pedido.' : p.estado === 'entregue' ? 'Objeto entregue. 🎉' : 'O pedido não foi aceite.'}</p>`}
+    const $ = id => document.getElementById(id);
+    // Estados que contam como "resolvidos" (o resto está em curso)
+    const RESOLVIDOS = ['devolvido', 'nao_encontrado', 'arquivado'];
+    let pedidos = [];
+
+
+    // ---------- Separadores ----------
+    const tabs = [$('tab-curso'), $('tab-resolvidos')];
+    function escolherTab(tab, focar) {
+      tabs.forEach(t => {
+        const ativo = t === tab;
+        t.setAttribute('aria-selected', ativo);
+        t.tabIndex = ativo ? 0 : -1;
+        $(t.getAttribute('aria-controls')).hidden = !ativo;
+      });
+      if (focar) tab.focus();
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => escolherTab(t));
+      t.addEventListener('keydown', e => {
+        const mov = { ArrowRight: 1, ArrowLeft: -1, Home: -i, End: tabs.length - 1 - i }[e.key];
+        if (mov === undefined) return;
+        e.preventDefault();
+        escolherTab(tabs[(i + mov + tabs.length) % tabs.length], true);
+      });
+    });
+
+    // ---------- Linha temporal de cada pedido ----------
+    // Registado → Em análise → Encontrado (cartão + código + QR) → Entregue | Não encontrado
+    function passosDoPedido(p) {
+      const c = p.correspondencia;
+      const registado = { titulo: 'Pedido registado', quando: dataPT(p.criado_em), feito: true };
+
+      if (p.estado === 'pendente') return [
+        registado,
+        { titulo: 'Em análise pela secretaria', feito: false, atual: true,
+          conteudo: '<p>A secretaria cruza o teu pedido com os objetos que lhe vão sendo entregues. Não precisas de fazer nada por agora.</p>' },
+        { titulo: 'Encontrado', feito: false },
+        { titulo: 'Entregue', feito: false }
+      ];
+
+      if (p.estado === 'nao_encontrado') return [
+        registado,
+        { titulo: 'Analisado pela secretaria', feito: true },
+        { titulo: 'Não encontrado', feito: true, atual: true,
+          conteudo: '<p>Desta vez a secretaria não encontrou o teu objeto entre os achados. Se te lembrares de mais algum pormenor, ou se o objeto aparecer, fala com a secretaria da escola.</p>' }
+      ];
+
+      if (p.estado === 'arquivado') return [
+        registado,
+        { titulo: 'Pedido cancelado', feito: true, atual: true, conteudo: '<p>Este pedido foi cancelado ou arquivado.</p>' }
+      ];
+
+      // encontrado ou devolvido
+      const entregue = p.estado === 'devolvido';
+      return [
+        registado,
+        { titulo: 'Analisado pela secretaria', feito: true },
+        { titulo: entregue ? 'Encontrado' : 'Encontrado · pronto a levantar', feito: true, atual: !entregue,
+          conteudo: c ? blocoEncontrado(c, entregue) : '' },
+        { titulo: 'Entregue', feito: entregue, atual: entregue,
+          conteudo: entregue ? '<p>Já levantaste este objeto. Ainda bem que o reencontraste.</p>' : '' }
+      ];
+    }
+
+    // Cartão do objeto encontrado + código e QR para levantar
+    function blocoEncontrado(c, entregue) {
+      const e = c.encontrado || {};
+      // Sem id válido (resposta incompleta da API) mostra o cartão sem ligação, em vez de /item.html?id=NaN
+      const idEncontrado = Number(e.id);
+      const temLigacao = Number.isInteger(idEncontrado) && idEncontrado > 0;
+      const foto = e.imagem_url
+        ? `<img src="${seguro(e.imagem_url)}" alt="" loading="lazy">`
+        : `<span class="encontrado__icone">${icone(e.icone)}</span>`;
+      const codigo = !entregue && c.codigo_devolucao ? `
+        <div class="levantar">
+          <div class="levantar__texto">
+            <p class="levantar__rotulo">Código para levantar</p>
+            <p class="levantar__codigo">${seguro(c.codigo_devolucao)}</p>
+            <!-- A CONFIRMAR: horário e local exatos da secretaria -->
+            <p class="levantar__ajuda">Levanta na secretaria da escola. Mostra este código ou o QR.</p>
           </div>
-          ${p.qr ? `<div class="qr"><img src="${p.qr}" alt="QR Code de levantamento" width="150" height="150"></div>` : ''}
-        </div>`).join('') : '<div class="vazio">Ainda não fizeste nenhum pedido.</div>';
+          ${c.qr ? `<img class="levantar__qr" src="${seguro(c.qr)}" alt="QR do código ${seguro(c.codigo_devolucao)}" width="132" height="132">` : ''}
+        </div>` : '';
+      return `
+        <${temLigacao ? `a class="encontrado" href="/item.html?id=${idEncontrado}"` : 'div class="encontrado encontrado--sem-ligacao"'}>
+          <span class="encontrado__foto">${foto}</span>
+          <span class="encontrado__dados">
+            <span class="encontrado__titulo">${seguro(e.titulo || 'Objeto encontrado')}</span>
+            <span class="encontrado__meta">${seguro(e.local || 'Local não indicado')}${dataPT(e.data_ocorrencia) ? ' · ' + seguro(dataPT(e.data_ocorrencia)) : ''}</span>
+          </span>
+        </${temLigacao ? 'a' : 'div'}>${codigo}`;
+    }
+
+    function cartaoPedido(p) {
+      const foto = p.imagem_url
+        ? `<img src="${seguro(p.imagem_url)}" alt="" loading="lazy">`
+        : icone(p.icone);
+      const podeCancelar = ['pendente', 'nao_encontrado'].includes(p.estado);
+      return `
+        <article class="pedido cartao" id="pedido-${Number(p.id)}" aria-labelledby="t-pedido-${Number(p.id)}">
+          <header class="pedido__topo">
+            <span class="pedido__miniatura">${foto}</span>
+            <div class="pedido__dados">
+              <h3 class="pedido__titulo" id="t-pedido-${Number(p.id)}">${seguro(p.titulo)}</h3>
+              <p class="pedido__meta"><span class="pedido__codigo">${codigoAchado(p.id)}</span>${dataPT(p.data_ocorrencia) ? ' · perdido a ' + seguro(dataPT(p.data_ocorrencia)) : ''}${p.local ? ' · ' + seguro(p.local) : ''}</p>
+            </div>
+            <div class="pedido__estado">${badgeEstado('perdido', p.estado)}</div>
+          </header>
+          ${p.descricao ? `<p class="pedido__descricao">${seguro(p.descricao)}</p>` : ''}
+          ${linhaTemporal(passosDoPedido(p))}
+          ${podeCancelar ? `<div class="pedido__acoes"><button type="button" class="botao botao--texto botao--compacto" data-cancelar="${Number(p.id)}">Cancelar pedido</button></div>` : ''}
+        </article>`;
+    }
+
+    function desenharPedidos() {
+      const emCurso = pedidos.filter(p => !RESOLVIDOS.includes(p.estado));
+      const resolvidos = pedidos.filter(p => RESOLVIDOS.includes(p.estado));
+      // Contadores (.contador da base): escondidos quando são zero
+      [[$('n-curso'), emCurso.length], [$('n-resolvidos'), resolvidos.length]].forEach(([el, n]) => {
+        el.textContent = n || ''; el.hidden = !n;
+      });
+
+      if (emCurso.length) $('painel-curso').innerHTML = emCurso.map(cartaoPedido).join('');
+      else estadoVazio($('painel-curso'), pedidos.length
+        ? { titulo: 'Nada em curso', texto: 'Não tens pedidos à espera. Os anteriores estão em «Resolvidos».' }
+        : { titulo: 'Ainda não perdeste nada (ou ainda não nos disseste)', texto: 'Se perdeste alguma coisa na escola, faz o pedido: a secretaria cruza-o com os objetos encontrados.',
+            acao: { texto: 'Perdi uma coisa', href: '/reportar.html' } });
+
+      if (resolvidos.length) $('painel-resolvidos').innerHTML = resolvidos.map(cartaoPedido).join('');
+      else estadoVazio($('painel-resolvidos'), { titulo: 'Sem pedidos resolvidos', texto: 'Quando um pedido for entregue ou fechado, aparece aqui.' });
       desenharIcones();
-    })();
+    }
+
+    // Sessão expirada (401): "Tentar outra vez" nunca ia funcionar, por isso leva a entrar outra vez
+    const ENTRAR_DE_NOVO = { texto: 'Entrar outra vez', href: '/entrar.html?voltar=' + encodeURIComponent('/conta.html') };
+    function mostrarErroCarregar(el, erro, mensagem, tentar) {
+      if (erro.estado === 401) estadoErro(el, 'A tua sessão terminou. Entra outra vez para veres os teus pedidos.', ENTRAR_DE_NOVO);
+      else estadoErro(el, mensagem, { texto: 'Tentar outra vez', aoClicar: tentar });
+    }
+
+    async function carregarPedidos() {
+      // Os dois painéis mostram o esqueleto: o aluno pode mudar de separador enquanto carrega
+      estadoCarregamento($('painel-curso'));
+      estadoCarregamento($('painel-resolvidos'));
+      try {
+        pedidos = await api('/itens/meus');
+      } catch (erro) {
+        mostrarErroCarregar($('painel-curso'), erro, 'Não foi possível carregar os teus pedidos.', carregarPedidos);
+        mostrarErroCarregar($('painel-resolvidos'), erro, 'Não foi possível carregar os teus pedidos.', carregarPedidos);
+        return;
+      }
+      desenharPedidos();
+      // Ligação direta a um pedido (ex.: vindo do ecrã de sucesso): abre o separador certo e destaca-o.
+      // Usa-se uma só vez: o hash é limpo logo a seguir, para um recarregamento posterior
+      // (ex.: depois de cancelar outro pedido) não voltar a saltar para este.
+      const alvo = location.hash.match(/^#pedido-(\d+)$/);
+      if (alvo) history.replaceState(history.state, '', location.pathname + location.search);
+      const el = alvo && document.getElementById('pedido-' + alvo[1]);
+      if (el) {
+        const p = pedidos.find(x => String(x.id) === alvo[1]);
+        escolherTab(RESOLVIDOS.includes(p.estado) ? tabs[1] : tabs[0]);
+        el.classList.add('pedido--destaque');
+        el.scrollIntoView({ block: 'start' });
+      }
+    }
+
+    // ---------- Cancelar um pedido ----------
+    let aCancelar = null;
+    document.querySelector('main').addEventListener('click', e => {
+      const b = e.target.closest('[data-cancelar]');
+      if (!b) return;
+      aCancelar = pedidos.find(p => String(p.id) === b.dataset.cancelar);
+      $('cancelar-nome').textContent = aCancelar.titulo;
+      $('aviso-cancelar').innerHTML = '';
+      $('dialogo-cancelar').showModal();
+    });
+    $('confirmar-cancelar').addEventListener('click', async e => {
+      e.preventDefault();   // só fecha depois de o servidor confirmar
+      const botao = e.currentTarget;
+      botao.disabled = true;
+      try {
+        await api('/itens/' + aCancelar.id, { method: 'DELETE' });
+        $('dialogo-cancelar').close();
+        await carregarPedidos();
+        // O botão que abriu o diálogo foi redesenhado (já não existe): o foco vai para o aviso,
+        // senão cairia no <body> e quem usa teclado ou leitor de ecrã perdia-se
+        const msg = aviso($('aviso-pedidos'), 'sucesso', 'Pedido cancelado.');
+        if (msg) { msg.tabIndex = -1; msg.focus(); }
+      } catch (erro) {
+        if (erro.estado === 401) { location.href = ENTRAR_DE_NOVO.href; return; }
+        aviso($('aviso-cancelar'), 'erro', erro.estado !== undefined && erro.message ? erro.message : 'Não foi possível cancelar o pedido. Tenta outra vez.');
+      } finally { botao.disabled = false; }
+    });
+
+    // ---------- Reclamações "Isto é meu!" ----------
+    // Explicação de cada estado (a cápsula vem de badgeEstado('reclamacao', …) da base comum)
+    const AJUDA_RECL = {
+      pendente:  'A secretaria vai confirmar que o objeto é teu.',
+      aprovada:  'Levanta na secretaria da escola. Mostra este código ou o QR.',
+      entregue:  'Já levantaste este objeto.',
+      rejeitada: 'A secretaria não conseguiu confirmar que o objeto é teu. Se achares que é engano, fala com a secretaria.'
+    };
+    async function carregarReclamacoes() {
+      const el = $('reclamacoes');
+      estadoCarregamento(el);
+      let lista;
+      try { lista = await api('/reclamacoes/minhas'); }
+      catch (erro) { mostrarErroCarregar(el, erro, 'Não foi possível carregar os teus pedidos «Isto é meu!».', carregarReclamacoes); return; }
+      if (!lista.length) {
+        estadoVazio(el, { titulo: 'Nenhum pedido «Isto é meu!»', texto: 'Se vires o teu objeto na galeria de achados, abre-o e carrega em «Isto é meu!».', acao: { texto: 'Ver os achados', href: '/' } });
+        return;
+      }
+      el.innerHTML = `<ul class="reclamacoes">${lista.map(r => {
+        const ajuda = AJUDA_RECL[r.estado] || '';
+        const foto = r.imagem_url ? `<img src="${seguro(r.imagem_url)}" alt="" loading="lazy">` : icone('package');
+        return `
+          <li class="reclamacao cartao">
+            <span class="pedido__miniatura">${foto}</span>
+            <div class="reclamacao__dados">
+              <a class="reclamacao__titulo" href="/item.html?id=${Number(r.item_id)}">${seguro(r.titulo)}</a>
+              ${dataPT(r.criado_em) ? `<p class="pedido__meta">Pedido a ${seguro(dataPT(r.criado_em))}</p>` : ''}
+              ${badgeEstado('reclamacao', r.estado)}
+              <p class="reclamacao__ajuda">${seguro(ajuda)}</p>
+              ${r.estado === 'aprovada' && r.codigo_devolucao ? `<p class="levantar__codigo">${seguro(r.codigo_devolucao)}</p>` : ''}
+            </div>
+            ${r.estado === 'aprovada' && r.qr ? `<img class="levantar__qr" src="${seguro(r.qr)}" alt="QR do código ${seguro(r.codigo_devolucao)}" width="132" height="132">` : ''}
+          </li>`;
+      }).join('')}</ul>`;
+      desenharIcones();
+    }
+
+    if (Sessao.obter()) {   // sem sessão a página já está a ser redirecionada: não vale a pena pedir nada
+      carregarPedidos();
+      carregarReclamacoes();
+    }
   </script>
 </body>
 </html>

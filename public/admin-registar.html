@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registar encontrado — Reencontrar</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon-32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/estilo.css">
+  <link rel="stylesheet" href="/css/paginas/admin.css">
+</head>
+<body>
+  <header class="topo" id="topo"></header>
+
+  <main class="contentor pagina adm adm--com-barra" id="conteudo">
+    <nav class="adm-migalhas" aria-label="Caminho"><a href="/admin.html">Secretaria</a> <span aria-hidden="true">/</span> Registar encontrado</nav>
+
+    <!-- 1) Formulário -->
+    <section id="vista-form">
+      <div class="adm-cabecalho">
+        <div>
+          <h1>Registar encontrado</h1>
+          <p class="adm-lead">Tira uma foto ao objeto e diz onde e quando apareceu. Ao gravar, mostramos logo os pedidos parecidos.</p>
+        </div>
+      </div>
+
+      <form id="form-registar" class="adm-registo" novalidate>
+        <!-- Esquerda: foto obrigatória (câmara ou ficheiro); a base comum comprime e tira o EXIF -->
+        <div class="adm-registo__foto">
+          <div id="zona-foto"></div>
+        </div>
+
+        <!-- Direita: dados do objeto -->
+        <div class="adm-registo__campos">
+          <div class="campo">
+            <label for="categoria">Categoria <span class="adm-obrigatorio">(obrigatória)</span></label>
+            <select id="categoria" name="categoria_id" required aria-describedby="erro-categoria">
+              <option value="">A carregar…</option>
+            </select>
+            <p class="campo__erro" id="erro-categoria" hidden></p>
+          </div>
+
+          <div class="campo">
+            <label for="descricao">Descrição <span class="adm-obrigatorio">(obrigatória)</span></label>
+            <textarea id="descricao" name="descricao" rows="5" maxlength="1000" required
+                      aria-describedby="ajuda-descricao erro-descricao"
+                      placeholder="Ex.: Casaco azul-marinho com capuz, fecho partido no bolso esquerdo."></textarea>
+            <div class="adm-ajudas" aria-label="Acrescentar à descrição">
+              <button type="button" class="chip" data-inserir="Marca: ">+ Marca</button>
+              <button type="button" class="chip" data-inserir="Sinais particulares: ">+ Sinais particulares</button>
+            </div>
+            <p class="campo__ajuda" id="ajuda-descricao">Pelo menos 10 caracteres. Cor, marca e pormenores ajudam a encontrar o dono.</p>
+            <p class="campo__erro" id="erro-descricao" hidden></p>
+          </div>
+
+          <div class="adm-registo__dupla">
+            <div class="campo">
+              <label for="data">Quando foi encontrado <span class="adm-obrigatorio">(obrigatório)</span></label>
+              <input type="date" id="data" name="data_ocorrencia" required aria-describedby="erro-data">
+              <p class="campo__erro" id="erro-data" hidden></p>
+            </div>
+            <div class="campo">
+              <label for="local">Onde <span class="adm-obrigatorio">(obrigatório)</span></label>
+              <select id="local" name="local_id" required aria-describedby="erro-local">
+                <option value="">A carregar…</option>
+              </select>
+              <p class="campo__erro" id="erro-local" hidden></p>
+            </div>
+          </div>
+
+          <div class="adm-registo__dupla">
+            <div class="campo">
+              <label for="cor">Cor <span class="adm-opcional">(opcional)</span></label>
+              <input id="cor" name="cor" maxlength="30" list="cores" autocomplete="off">
+              <datalist id="cores">
+                <option value="Preto"><option value="Branco"><option value="Cinzento"><option value="Azul">
+                <option value="Vermelho"><option value="Verde"><option value="Amarelo"><option value="Rosa">
+                <option value="Castanho"><option value="Bege"><option value="Laranja"><option value="Roxo">
+              </datalist>
+            </div>
+            <div class="campo" id="campo-tamanho" hidden>
+              <label for="tamanho">Tamanho <span class="adm-opcional">(opcional)</span></label>
+              <input id="tamanho" name="tamanho" maxlength="10" autocomplete="off" placeholder="Ex.: M ou 38">
+            </div>
+          </div>
+
+          <div class="campo">
+            <label for="titulo">Nome curto <span class="adm-opcional">(opcional)</span></label>
+            <input id="titulo" name="titulo" maxlength="100" autocomplete="off" aria-describedby="ajuda-titulo">
+            <p class="campo__ajuda" id="ajuda-titulo">Se ficar vazio, é criado a partir da categoria e da cor.</p>
+          </div>
+
+          <div id="aviso-registo" aria-live="polite"></div>
+        </div>
+
+        <!-- Barra de ações (fixa em baixo no telemóvel) -->
+        <div class="barra-acoes adm-barra">
+          <p class="adm-barra__estado" id="estado-foto" aria-live="polite"><span class="adm-ponto"></span> Falta a foto</p>
+          <div class="adm-barra__botoes">
+            <a class="botao botao--texto" href="/admin.html">Cancelar</a>
+            <button class="botao" type="submit" id="botao-registar">Registar achado</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- 2) Resultado: etiqueta + possíveis donos -->
+    <section id="vista-resultado" hidden tabindex="-1" aria-labelledby="titulo-resultado">
+      <div class="adm-sucesso">
+        <div>
+          <h1 id="titulo-resultado">Encontrado registado</h1>
+          <p class="adm-lead">Já está na galeria pública. Guarda o objeto com esta etiqueta.</p>
+        </div>
+        <div id="etiqueta-novo"></div>
+      </div>
+
+      <section class="cartao adm-sugestoes" aria-labelledby="titulo-sugestoes">
+        <h2 id="titulo-sugestoes">Possíveis donos</h2>
+        <p class="adm-painel__ajuda">Pedidos de perdido parecidos com este objeto. Compara antes de confirmar.</p>
+        <div id="lista-sugestoes"></div>
+      </section>
+
+      <div class="adm-sucesso__acoes">
+        <a class="botao" href="/admin-registar.html" id="registar-outro">Registar outro</a>
+        <a class="botao botao--secundario" href="/admin.html">Voltar ao painel</a>
+      </div>
+    </section>
+  </main>
+
+  <footer id="rodape"></footer>
+
+  <script src="/vendor/lucide/lucide.min.js"></script>
+  <script src="/js/comum.js"></script>
+  <script>
+    if (!Sessao.obter()) location.replace('/entrar.html?voltar=' + encodeURIComponent(location.pathname + location.search));
+    else if (!Sessao.ehStaff()) location.replace('/');
+    desenharTopo('admin');
+    if (typeof desenharRodape === 'function') desenharRodape();
+
+    const $ = id => document.getElementById(id);
+    const pintarIcones = () => desenharIcones();
+    const codigoRC = codigoAchado;   // RC- + id com 4 dígitos (base comum)
+
+    // Data de hoje no fuso local (toISOString usaria UTC e podia dar "ontem")
+    const hoje = (() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); })();
+    $('data').value = hoje;
+    $('data').max = hoje;
+
+    // ---------- Foto obrigatória (componente da base comum) ----------
+    $('zona-foto').innerHTML = campoFoto({
+      obrigatoria: true, nome: 'imagem', rotulo: 'Foto do objeto',
+      ajuda: 'Fundo liso e boa luz. Se tiver nome ou dados pessoais, fotografa o lado sem eles.'
+    });
+    const foto = ligarCampoFoto($('zona-foto'));
+    let temFoto = false;
+
+    // O componente não avisa quando muda; perguntamos depois de cada interação na zona.
+    // obterFicheiro() espera pela compressão e dá null se a foto falhou.
+    async function atualizarEstadoFoto() {
+      const ficheiro = await foto.obterFicheiro();
+      temFoto = !!ficheiro;
+      $('estado-foto').innerHTML = temFoto
+        ? '<span class="adm-ponto adm-ponto--ok"></span> Foto pronta'
+        : '<span class="adm-ponto"></span> Falta a foto';
+      if (temFoto) foto.mostrarErro('');
+    }
+    for (const evento of ['change', 'click', 'drop']) {
+      $('zona-foto').addEventListener(evento, () => setTimeout(atualizarEstadoFoto, 50));
+    }
+
+    // ---------- Listas: categorias e locais ----------
+    let categorias = [];
+    async function carregarListas() {
+      try {
+        const [cats, locais] = await Promise.all([api('/categorias'), api('/locais')]);
+        categorias = cats;
+        $('categoria').innerHTML = '<option value="">Escolhe…</option>' +
+          cats.map(c => `<option value="${Number(c.id)}">${seguro(c.nome)}</option>`).join('');
+        $('local').innerHTML = '<option value="">Escolhe…</option>' +
+          locais.map(l => `<option value="${Number(l.id)}">${seguro(l.nome)}</option>`).join('');
+      } catch (erro) {
+        $('aviso-registo').innerHTML = `<div class="mensagem mensagem--erro" role="alert">Não foi possível carregar as categorias e os locais. ${seguro(erro.message)}</div>`;
+      }
+    }
+
+    // O tamanho só aparece para categorias que o usam (roupa, calçado…)
+    $('categoria').addEventListener('change', () => {
+      const c = categorias.find(x => String(x.id) === $('categoria').value);
+      $('campo-tamanho').hidden = !(c && c.tem_tamanho);
+      if ($('campo-tamanho').hidden) $('tamanho').value = '';
+      limparErro('categoria');
+    });
+
+    // Chips de ajuda: acrescentam um início de frase à descrição
+    document.querySelector('.adm-ajudas').addEventListener('click', e => {
+      const chip = e.target.closest('[data-inserir]');
+      if (!chip) return;
+      const t = $('descricao');
+      t.value = t.value.trim() ? t.value.trimEnd() + '\n' + chip.dataset.inserir : chip.dataset.inserir;
+      t.focus();
+      t.setSelectionRange(t.value.length, t.value.length);
+    });
+
+    // ---------- Validação em linha ----------
+    function mostrarErro(id, texto) {
+      const campo = $(id), erro = $('erro-' + id);
+      erro.textContent = texto; erro.hidden = false;
+      campo.setAttribute('aria-invalid', 'true');
+    }
+    function limparErro(id) {
+      $('erro-' + id).hidden = true;
+      $(id).removeAttribute('aria-invalid');
+    }
+    for (const id of ['descricao', 'data', 'local']) $(id).addEventListener('input', () => limparErro(id));
+    $('local').addEventListener('change', () => limparErro('local'));
+
+    function validar() {
+      const falhas = [];
+      // validar() do componente mostra "A foto é obrigatória." e põe o foco no botão da câmara
+      if (!temFoto) { foto.validar(); falhas.push($('zona-foto').querySelector('[data-entrada]')); }
+      if (!$('categoria').value) { mostrarErro('categoria', 'Escolhe a categoria.'); falhas.push($('categoria')); }
+      if ($('descricao').value.trim().length < 10) { mostrarErro('descricao', 'Descreve o objeto com pelo menos 10 caracteres.'); falhas.push($('descricao')); }
+      if (!$('data').value) { mostrarErro('data', 'Indica a data.'); falhas.push($('data')); }
+      else if ($('data').value > hoje) { mostrarErro('data', 'A data não pode ser no futuro.'); falhas.push($('data')); }
+      if (!$('local').value) { mostrarErro('local', 'Escolhe onde foi encontrado.'); falhas.push($('local')); }
+      if (falhas.length) falhas[0].focus();
+      return !falhas.length;
+    }
+
+    // ---------- Gravar ----------
+    $('form-registar').addEventListener('submit', async e => {
+      e.preventDefault();
+      $('aviso-registo').innerHTML = '';
+      await atualizarEstadoFoto();
+      if (!validar()) return;
+
+      const botao = $('botao-registar');
+      botao.disabled = true;
+      botao.textContent = 'A registar…';
+      try {
+        const ficheiro = await foto.obterFicheiro();
+        if (!ficheiro) throw new Error('A foto é obrigatória.');
+        const dadosForm = new FormData();
+        for (const nome of ['categoria_id', 'descricao', 'data_ocorrencia', 'local_id', 'cor', 'tamanho', 'titulo']) {
+          const valor = $('form-registar').elements[nome].value.trim();
+          if (valor) dadosForm.append(nome, valor);
+        }
+        const extensao = { 'image/png': '.png', 'image/webp': '.webp' }[ficheiro.type] || '.jpg';
+        dadosForm.append('imagem', ficheiro, 'foto' + extensao);
+
+        const resposta = await api('/itens/encontrados', { method: 'POST', body: dadosForm });
+        mostrarResultado(resposta);
+      } catch (erro) {
+        $('aviso-registo').innerHTML = `<div class="mensagem mensagem--erro" role="alert">${seguro(erro.message)}</div>`;
+        botao.disabled = false;
+        botao.textContent = 'Registar achado';
+      }
+    });
+
+    // ---------- Resultado ----------
+    function nivelHTML(s) {
+      const forte = s.nivel === 'forte';
+      return `<span class="adm-nivel ${forte ? 'adm-nivel--forte' : ''}">${forte ? 'Forte' : 'Possível'}</span>`;
+    }
+
+    function mostrarResultado({ id, sugestoes = [] }) {
+      const cat = categorias.find(x => String(x.id) === $('categoria').value);
+      const novo = {
+        id, tipo: 'encontrado', estado: 'por_levantar',
+        titulo: $('titulo').value.trim() || [cat?.nome, $('cor').value.trim()].filter(Boolean).join(' '),
+        categoria: cat?.nome, icone: cat?.icone, data_ocorrencia: $('data').value,
+        local: $('local').selectedOptions[0]?.textContent
+      };
+      $('etiqueta-novo').innerHTML = etiquetaAchado(novo, { grande: true });
+
+      $('lista-sugestoes').innerHTML = sugestoes.length
+        ? `<ul class="adm-lista">${sugestoes.map(s => {
+            const i = s.item || {};
+            return `
+              <li class="adm-linha">
+                <span class="adm-mini">${i.imagem_url ? `<img src="${seguro(i.imagem_url)}" alt="" loading="lazy">` : icone(i.icone || 'package')}</span>
+                <div class="adm-linha__corpo">
+                  <p class="adm-linha__titulo">${seguro(i.titulo)} <span class="adm-codigo">${codigoRC(i.id)}</span> ${nivelHTML(s)}</p>
+                  <p class="adm-linha__meta">${seguro(i.categoria || '')}${i.local ? ' · ' + seguro(i.local) : ''}${i.data_ocorrencia ? ' · perdido a ' + dataPT(String(i.data_ocorrencia).slice(0, 10)) : ''}</p>
+                  <ul class="adm-motivos" aria-label="Porque coincide">${(s.motivos || []).map(m => `<li>${seguro(m)}</li>`).join('')}</ul>
+                </div>
+                <div class="adm-linha__acoes">
+                  <a class="botao botao--compacto" href="/admin-corresponder.html?item=${Number(id)}&com=${Number(i.id)}">Comparar</a>
+                </div>
+              </li>`;
+          }).join('')}</ul>`
+        : `<div class="adm-vazio">${icone('inbox')}<p><strong>Ainda não há pedidos parecidos.</strong><br>Quando um aluno reportar algo semelhante, aparece no painel com sugestões.</p></div>`;
+
+      $('vista-form').hidden = true;
+      $('vista-resultado').hidden = false;
+      pintarIcones();
+      window.scrollTo(0, 0);
+      $('vista-resultado').focus();
+    }
+
+    carregarListas();
+    pintarIcones();
+  </script>
+</body>
+</html>

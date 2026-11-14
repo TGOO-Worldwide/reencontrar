@@ -7,5 +7,11 @@ npm-debug.log*
 storage
 # Base de dados local do "npm run db:local"
 .pglite
-# Configuração local do Claude Code
-.claude
+# Claude Code: o guardião (regras, agente, hook) vai para o Git; o resto é local
+.claude/*
+!.claude/settings.json
+!.claude/agents/
+!.claude/hooks/
+# Aprovação de deploy do guardião (por máquina, nunca no Git)
+.claude/guardiao/
+CLAUDE.local.md

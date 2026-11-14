@@ -27,11 +27,29 @@ Só existem localmente, depois do `npm run db:seed`.
 | salvador@valdorio.net | aluno |
 | max@valdorio.net | aluno |
 
+## Conta da secretaria (produção)
+
+Em produção não há contas de teste. Para criar a conta admin da secretaria:
+
+```bash
+npm run admin:criar   # no PowerShell/cmd (esconde a password); cria uma migração com a password encriptada
+git add migracoes && git commit -m "Conta da secretaria"
+# depois publicar como em "Publicar" (com a revisão do guardião)
+```
+
+No deploy seguinte a conta fica criada. O mesmo comando serve para trocar a password.
+
+⚠️ O registo não confirma o email: se alguém já se tiver registado com o email da secretaria, essa conta passa a ser a da secretaria (com a nova password, o nome escolhido e sem turma) e fica com os objetos e pedidos que essa pessoa publicou. Antes de publicar, confirmar no painel se o email já tem conta.
+
 ## Publicar
+
+Publica-se fazendo push para a `main` do repositório `TGOO-Worldwide/reencontrar`. Num clone desse repositório:
 
 ```bash
 git push origin main
 ```
+
+(Na máquina de desenvolvimento original o remote da TGOO chama-se `tgoo` e o `origin` é o repositório antigo em MySQL: aí usa-se `git push tgoo HEAD:main`.) Com o Claude Code, o guardião tem de aprovar o commit antes do push — ver `CLAUDE.md`.
 
 Em 2 a 4 minutos a nova versão está no ar. Em cada deploy o servidor aplica sozinho as migrações (`scripts/migrar.js`) e arranca o Express na porta 3000.
 

@@ -3,96 +3,271 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Achados & Perdidos — Val do Rio</title>
+  <title>Reencontrar — Achados e perdidos da Escola Profissional Val do Rio</title>
+  <meta name="description" content="Vê os objetos que a secretaria da Escola Profissional Val do Rio encontrou e diz-nos o que perdeste.">
+  <!-- Pré-visualização quando a ligação é partilhada (WhatsApp, Teams…) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Reencontrar">
+  <meta property="og:title" content="Reencontrar — Achados e perdidos da Escola Profissional Val do Rio">
+  <meta property="og:description" content="Vê os objetos que a secretaria da Escola Profissional Val do Rio encontrou e diz-nos o que perdeste.">
+  <link rel="icon" href="/favicon-32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/vendor/fonte/files/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/fonte/files/plus-jakarta-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/estilo.css">
+  <link rel="stylesheet" href="/css/paginas/publico.css">
 </head>
 <body>
   <header class="topo" id="topo"></header>
 
-  <section class="heroi">
-    <div class="contentor">
-      <h1>Perdeste alguma coisa na escola? <em>Encontra-a aqui.</em></h1>
-      <p>Publica o que perdeste ou encontraste e acompanha a devolução até à secretaria — tudo num só sítio.</p>
-      <form class="pesquisa" id="form-pesquisa">
-        <i data-lucide="search"></i>
-        <input id="q" type="search" placeholder="Procura por casaco, calculadora, chaves…" autocomplete="off">
-        <button class="botao" type="submit">Procurar</button>
-      </form>
-    </div>
-  </section>
+  <main id="conteudo">
+    <!-- Hero: palco azul-marinho com vídeo. Se o vídeo/poster ainda não existirem, fica só o fundo. -->
+    <section class="heroi" aria-labelledby="heroi-titulo">
+      <div class="heroi__palco palco">
+        <video class="heroi__video" id="heroi-video" autoplay muted loop playsinline preload="metadata"
+               poster="/media/hero-poster.jpg" aria-hidden="true" tabindex="-1">
+          <source src="/media/hero.mp4" type="video/mp4">
+        </video>
+        <div class="heroi__veu" aria-hidden="true"></div>
 
-  <main class="contentor">
-    <div class="numeros">
-      <div class="numero"><span class="bola" style="background:var(--coral-claro);color:var(--coral)"><i data-lucide="circle-help"></i></span><div><strong id="n-perdidos">–</strong><span>objetos perdidos</span></div></div>
-      <div class="numero"><span class="bola" style="background:var(--verde-claro);color:var(--verde-escuro)"><i data-lucide="hand-heart"></i></span><div><strong id="n-encontrados">–</strong><span>à espera do dono</span></div></div>
-      <div class="numero"><span class="bola" style="background:#e6eef7;color:var(--azul-2)"><i data-lucide="party-popper"></i></span><div><strong id="n-devolvidos">–</strong><span>já devolvidos</span></div></div>
-    </div>
+        <div class="heroi__texto">
+          <p class="sobretitulo heroi__etiqueta">Escola Profissional Val do Rio</p>
+          <h1 class="t-display heroi__titulo" id="heroi-titulo">Perdeste alguma coisa na escola?</h1>
+          <p class="lead heroi__lead">Vê o que a secretaria já encontrou. Se não estiver aqui, diz-nos o que perdeste e acompanha o pedido.</p>
 
-    <div class="barra-filtros">
-      <div class="segmentos" id="tipo">
-        <button data-valor="" class="ativo">Todos</button>
-        <button data-valor="perdido">Perdidos</button>
-        <button data-valor="encontrado">Encontrados</button>
+          <form class="heroi__pesquisa" id="form-pesquisa" role="search">
+            <label class="sr-only" for="q">Procurar nos achados</label>
+            <span class="heroi__pesquisa-icone" aria-hidden="true"></span>
+            <input id="q" name="q" type="search" placeholder="Objeto, cor ou marca" autocomplete="off" enterkeyhint="search">
+            <button class="botao botao--compacto" type="submit">Procurar</button>
+          </form>
+
+          <div class="heroi__acoes">
+            <!-- No telemóvel este botão esconde-se: o topo já mostra "Perdi uma coisa" sempre -->
+            <a class="botao heroi__perdi" href="/reportar.html">Perdi uma coisa</a>
+            <a class="botao botao--secundario" href="#achados">Ver achados</a>
+          </div>
+        </div>
       </div>
-      <select id="categoria"><option value="">Todas as categorias</option></select>
-      <select id="local"><option value="">Todos os locais</option></select>
-    </div>
+    </section>
 
-    <div class="titulo-seccao"><h2>Publicações recentes</h2><span id="contagem"></span></div>
-    <div class="grelha" id="lista"></div>
+    <!-- Como funciona: três passos ligados por pontos (a "assinatura" da marca) -->
+    <section class="como-funciona contentor" aria-labelledby="como-titulo">
+      <h2 id="como-titulo">Como funciona</h2>
+      <ol class="como-funciona__lista">
+        <li class="como-funciona__passo">
+          <span class="como-funciona__ponto" aria-hidden="true"></span>
+          <h3>Diz-nos o que perdeste</h3>
+          <p>Escolhe o tipo de objeto e descreve-o. A foto é opcional.</p>
+        </li>
+        <li class="como-funciona__passo">
+          <span class="como-funciona__ponto" aria-hidden="true"></span>
+          <h3>A secretaria procura</h3>
+          <p>Tudo o que aparece na escola é fotografado e registado aqui. A secretaria compara com o teu pedido.</p>
+        </li>
+        <li class="como-funciona__passo">
+          <span class="como-funciona__ponto" aria-hidden="true"></span>
+          <h3>Levanta na secretaria</h3>
+          <p>Quando for encontrado, recebes um código em «Os meus pedidos». Levanta na secretaria da escola.</p>
+          <!-- A CONFIRMAR: horário e local exatos da secretaria -->
+        </li>
+      </ol>
+    </section>
+
+    <!-- Galeria: só encontrados por levantar (a API já filtra) -->
+    <section class="achados contentor" id="achados" aria-labelledby="achados-titulo" tabindex="-1">
+      <div class="achados__cabecalho">
+        <div>
+          <p class="sobretitulo">Achados</p>
+          <h2 id="achados-titulo">À espera do dono</h2>
+        </div>
+        <p class="achados__contagem" id="contagem" aria-live="polite"></p>
+      </div>
+
+      <div class="filtros">
+        <div class="lista-chips lista-chips--deslizar" id="chips" role="group" aria-label="Filtrar por categoria"></div>
+        <div class="filtros__linha">
+          <div class="campo filtros__local">
+            <label for="local">Onde foi encontrado</label>
+            <select id="local"><option value="">Todos os locais</option></select>
+          </div>
+          <button class="botao botao--texto oculto" type="button" id="limpar">Limpar filtros</button>
+        </div>
+      </div>
+
+      <div id="lista" class="grelha-itens achados__lista"></div>
+    </section>
   </main>
 
-  <footer class="rodape"><div class="contentor">PAP 2026 · TISO24 · Salvador Carvalho &amp; Max Oliveira</div></footer>
+  <footer class="rodape" id="rodape"></footer>
 
   <script src="/vendor/lucide/lucide.min.js"></script>
   <script src="/js/comum.js"></script>
   <script>
-    desenharTopo('inicio');
-    let tipoAtual = '';
+    desenharTopo('achados');
+    desenharRodape();
+
+    // Estado dos filtros. Vem da morada (?q=&categoria=&local=) para o "Voltar" do detalhe não os perder.
+    const filtros = new URLSearchParams(location.search);
+    const estado = {
+      q: filtros.get('q') || '',
+      categoria: /^\d+$/.test(filtros.get('categoria') || '') ? filtros.get('categoria') : '',
+      local: /^\d+$/.test(filtros.get('local') || '') ? filtros.get('local') : ''
+    };
+    const $ = id => document.getElementById(id);
+    let categorias = [];
+    let pedidoAtual = 0; // evita que uma resposta lenta e antiga apague uma mais recente
+
+    // ---------- Hero: vídeo só se o utilizador não pediu menos movimento ----------
+    (function prepararVideo() {
+      const video = $('heroi-video');
+      const palco = video.closest('.heroi__palco');
+      const semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let falhou = false; // o ficheiro não existe: nunca se mostra
+      // Sem vídeo o palco encolhe (classe --sem-video), para a galeria subir no ecrã
+      const esconder = () => { video.pause(); video.classList.add('oculto'); palco.classList.add('heroi__palco--sem-video'); };
+      const mostrar = () => {
+        if (falhou) return;
+        video.classList.remove('oculto');
+        palco.classList.remove('heroi__palco--sem-video');
+        video.play().catch(() => {});
+      };
+      const falha = () => { falhou = true; esconder(); };
+      if (semMovimento.matches) esconder();
+      // Se o utilizador mudar a preferência com a página aberta, segue-a nos dois sentidos
+      semMovimento.addEventListener?.('change', e => { if (e.matches) esconder(); else mostrar(); });
+      // Se o ficheiro ainda não existe, fica só o fundo azul-marinho (sem ícone de vídeo partido)
+      video.querySelector('source').addEventListener('error', falha);
+      video.addEventListener('error', falha);
+      // O erro pode ter acontecido antes deste código correr
+      if (video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) falha();
+      // O ícone da pesquisa é decorativo
+      document.querySelector('.heroi__pesquisa-icone').innerHTML = icone('search');
+    })();
+
+    // ---------- Filtros ----------
+    function desenharChips() {
+      const chip = (id, nome, nomeIcone) => `
+        <button type="button" class="chip ${estado.categoria === id ? 'chip--ativo' : ''}"
+                data-categoria="${id}" aria-pressed="${estado.categoria === id}">
+          ${nomeIcone ? icone(nomeIcone) : ''}<span>${seguro(nome)}</span>
+        </button>`;
+      $('chips').innerHTML = chip('', 'Todas') + categorias.map(c => chip(String(c.id), c.nome, c.icone)).join('');
+    }
 
     async function carregarFiltros() {
-      const [categorias, locais] = await Promise.all([api('/categorias'), api('/locais')]);
-      categorias.forEach(c => document.getElementById('categoria').add(new Option(c.nome, c.id)));
-      locais.forEach(l => document.getElementById('local').add(new Option(l.nome, l.id)));
+      try {
+        const [cats, locais] = await Promise.all([api('/categorias'), api('/locais')]);
+        categorias = cats;
+        locais.forEach(l => $('local').add(new Option(l.nome, l.id)));
+        $('local').value = estado.local;
+        if ($('local').value !== estado.local) estado.local = ''; // id que já não existe
+      } catch {
+        // Sem filtros a página continua a funcionar: só se mostra o chip "Todas"
+      }
+      desenharChips();
     }
 
-    async function carregarEstatisticas() {
-      const e = await api('/estatisticas');
-      document.getElementById('n-perdidos').textContent = e.perdidos ?? 0;
-      document.getElementById('n-encontrados').textContent = e.encontrados ?? 0;
-      document.getElementById('n-devolvidos').textContent = e.devolvidos ?? 0;
+    function filtrosAtivos() { return Boolean(estado.q || estado.categoria || estado.local); }
+
+    // Guarda os filtros na morada sem criar entradas novas no histórico
+    function guardarNaMorada() {
+      const p = new URLSearchParams();
+      if (estado.q) p.set('q', estado.q);
+      if (estado.categoria) p.set('categoria', estado.categoria);
+      if (estado.local) p.set('local', estado.local);
+      const texto = p.toString();
+      history.replaceState(null, '', texto ? '?' + texto + '#achados' : location.pathname);
+      // Também no sessionStorage: o "Voltar" do detalhe usa-os mesmo num separador novo
+      try { sessionStorage.setItem('filtros-achados', texto); } catch { /* modo privado: não faz mal */ }
     }
 
+    // ---------- Galeria ----------
     async function carregarItens() {
-      const params = new URLSearchParams();
-      const q = document.getElementById('q').value.trim();
-      const categoria = document.getElementById('categoria').value;
-      const local = document.getElementById('local').value;
-      if (q) params.append('q', q);
-      if (tipoAtual) params.append('tipo', tipoAtual);
-      if (categoria) params.append('categoria', categoria);
-      if (local) params.append('local', local);
+      const lista = $('lista');
+      const numero = ++pedidoAtual;
+      $('limpar').classList.toggle('oculto', !filtrosAtivos());
+      $('contagem').textContent = '';
+      estadoCarregamento(lista); // cartões-esqueleto (a lista é uma .grelha-itens)
 
-      const itens = await api('/itens?' + params);
-      document.getElementById('contagem').textContent = `${itens.length} resultado${itens.length === 1 ? '' : 's'}`;
-      document.getElementById('lista').innerHTML = itens.length
-        ? itens.map(cartaoItem).join('')
-        : '<div class="vazio">Nada encontrado. Experimenta outra pesquisa ou <a href="/publicar.html">publica um aviso</a>.</div>';
-      desenharIcones();
+      const params = new URLSearchParams();
+      if (estado.q) params.set('q', estado.q);
+      if (estado.categoria) params.set('categoria', estado.categoria);
+      if (estado.local) params.set('local', estado.local);
+
+      try {
+        const itens = await api('/itens' + (params.toString() ? '?' + params : ''));
+        if (numero !== pedidoAtual) return;
+
+        if (!itens.length) {
+          $('contagem').textContent = '';
+          if (filtrosAtivos()) {
+            estadoVazio(lista, {
+              titulo: estado.q ? `Ainda não temos nada parecido com «${estado.q}».` : 'Nada com estes filtros.',
+              texto: 'Experimenta outros filtros ou diz-nos o que perdeste: a secretaria procura por ti.',
+              acao: { texto: 'Limpar filtros', aoClicar: limparFiltros }
+            });
+          } else {
+            estadoVazio(lista, {
+              titulo: 'Não há achados por levantar.',
+              texto: 'Se perdeste alguma coisa, diz-nos o que é. Quando aparecer, a secretaria liga-o ao teu pedido.',
+              acao: { texto: 'Perdi uma coisa', href: '/reportar.html' }
+            });
+          }
+          return;
+        }
+
+        $('contagem').textContent = `${itens.length} ${itens.length === 1 ? 'objeto' : 'objetos'}`;
+        lista.innerHTML = itens.map(cartaoItem).join('');
+        lista.removeAttribute('aria-busy');
+      } catch (erro) {
+        if (numero !== pedidoAtual) return;
+        estadoErro(lista, 'Não foi possível carregar os achados. Verifica a ligação e tenta outra vez.',
+          { texto: 'Tentar outra vez', aoClicar: carregarItens });
+      }
     }
 
-    // Botões Todos / Perdidos / Encontrados
-    document.querySelectorAll('#tipo button').forEach(b => b.addEventListener('click', () => {
-      document.querySelectorAll('#tipo button').forEach(x => x.classList.remove('ativo'));
-      b.classList.add('ativo');
-      tipoAtual = b.dataset.valor;
-      carregarItens();
-    }));
-    document.getElementById('categoria').addEventListener('change', carregarItens);
-    document.getElementById('local').addEventListener('change', carregarItens);
-    document.getElementById('form-pesquisa').addEventListener('submit', e => { e.preventDefault(); carregarItens(); });
+    function aplicar() { guardarNaMorada(); carregarItens(); }
 
-    carregarFiltros(); carregarEstatisticas(); carregarItens();
+    function limparFiltros() {
+      estado.q = estado.categoria = estado.local = '';
+      $('q').value = '';
+      $('local').value = '';
+      desenharChips();
+      aplicar();
+      // O foco fica nos filtros (focar a pesquisa do hero faria a página saltar para o topo)
+      $('chips').querySelector('[data-categoria=""]')?.focus();
+    }
+
+    // ---------- Eventos ----------
+    $('form-pesquisa').addEventListener('submit', e => {
+      e.preventDefault();
+      estado.q = $('q').value.trim();
+      aplicar();
+      // Leva o aluno até aos resultados (o hero ocupa o ecrã todo no telemóvel) e põe lá o foco,
+      // para o leitor de ecrã continuar a partir dos resultados e não do campo de pesquisa
+      $('achados').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      $('achados').focus({ preventScroll: true });
+    });
+
+    // Um só "ouvinte" para todos os chips (são redesenhados a cada clique)
+    $('chips').addEventListener('click', e => {
+      const botao = e.target.closest('[data-categoria]');
+      if (!botao) return;
+      estado.categoria = botao.dataset.categoria;
+      desenharChips();
+      $('chips').querySelector(`[data-categoria="${estado.categoria}"]`)?.focus();
+      aplicar();
+    });
+
+    $('local').addEventListener('change', () => { estado.local = $('local').value; aplicar(); });
+    $('limpar').addEventListener('click', limparFiltros);
+
+    // Arranque
+    $('q').value = estado.q;
+    try { sessionStorage.setItem('filtros-achados', new URLSearchParams(Object.entries(estado).filter(([, v]) => v)).toString()); } catch {}
+    carregarFiltros();
+    carregarItens();
   </script>
 </body>
 </html>

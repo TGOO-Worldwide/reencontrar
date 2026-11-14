@@ -3,60 +3,223 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Entrar — Achados & Perdidos</title>
+  <title>Entrar — Reencontrar</title>
+  <meta name="description" content="Entra no Reencontrar com o teu e-mail da Escola Profissional Val do Rio.">
+  <link rel="icon" href="/favicon-32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/vendor/fonte/files/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/fonte/files/plus-jakarta-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/estilo.css">
+  <link rel="stylesheet" href="/css/paginas/publico.css">
 </head>
 <body>
   <header class="topo" id="topo"></header>
-  <main class="contentor pagina">
-    <div class="entrar">
-      <h1 style="text-align:center">Bem-vindo de volta</h1>
-      <p class="subtitulo" style="text-align:center">Usa o teu email da escola <b>@valdorio.net</b></p>
 
-      <div class="painel">
-        <div class="segmentos separadores" id="separadores">
-          <button type="button" data-modo="login" class="ativo">Entrar</button>
-          <button type="button" data-modo="registo">Criar conta</button>
+  <main class="contentor pagina" id="conteudo">
+    <div class="entrar">
+      <section class="entrar__formulario" aria-labelledby="entrar-titulo">
+        <h1 id="entrar-titulo">Entrar no Reencontrar</h1>
+        <p class="lead">Usa o teu e-mail da escola, terminado em <strong>@valdorio.net</strong>.</p>
+
+        <div id="sessao-ativa"></div>
+
+        <!-- Separadores acessíveis: setas esquerda/direita mudam de modo -->
+        <div class="separadores entrar__separadores" role="tablist" aria-label="Entrar ou criar conta" id="separadores">
+          <button type="button" role="tab" id="sep-login" aria-controls="form" aria-selected="true" data-modo="login">Entrar</button>
+          <button type="button" role="tab" id="sep-registo" aria-controls="form" aria-selected="false" tabindex="-1" data-modo="registo">Criar conta</button>
         </div>
-        <form id="form" style="display:grid;gap:14px">
-          <div class="campo so-registo oculto"><label for="nome">Nome</label><input id="nome" autocomplete="name"></div>
-          <div class="campo"><label for="email">Email da escola</label><input id="email" type="email" placeholder="nome@valdorio.net" autocomplete="email" required></div>
-          <div class="campo"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
-          <div class="campo so-registo oculto"><label for="turma">Turma <span class="ajuda">(alunos)</span></label><input id="turma" placeholder="Ex.: TISO24"></div>
-          <div id="aviso"></div>
-          <button class="botao" type="submit" id="botao">Entrar</button>
+
+        <form id="form" class="entrar__campos" role="tabpanel" aria-labelledby="sep-login" novalidate>
+          <div class="campo so-registo oculto">
+            <label for="nome">Nome</label>
+            <input id="nome" name="nome" autocomplete="name" maxlength="100">
+          </div>
+          <div class="campo">
+            <label for="email">E-mail da escola</label>
+            <input id="email" name="email" type="email" inputmode="email" placeholder="nome@valdorio.net"
+                   autocomplete="username" autocapitalize="off" spellcheck="false" required>
+          </div>
+          <div class="campo">
+            <label for="palavra-passe">Palavra-passe</label>
+            <div class="entrar__passe">
+              <input id="palavra-passe" name="palavra-passe" type="password" autocomplete="current-password" required>
+              <button type="button" class="botao botao--texto botao--compacto" id="mostrar" aria-pressed="false">Mostrar</button>
+            </div>
+            <p class="campo__ajuda so-registo oculto" id="passe-ajuda">Pelo menos 8 caracteres.</p>
+          </div>
+          <div class="campo so-registo oculto">
+            <label for="turma">Turma <span class="opcional">(opcional, só para alunos)</span></label>
+            <input id="turma" name="turma" placeholder="Ex.: TISO24" maxlength="20" autocomplete="off">
+          </div>
+
+          <div id="aviso" hidden></div>
+          <button class="botao entrar__submeter" type="submit" id="botao">Entrar</button>
+          <p class="entrar__nota so-login">Esqueceste-te da palavra-passe? Fala com a secretaria da escola.</p>
         </form>
-      </div>
+      </section>
     </div>
   </main>
+
+  <footer class="rodape" id="rodape"></footer>
 
   <script src="/vendor/lucide/lucide.min.js"></script>
   <script src="/js/comum.js"></script>
   <script>
-    desenharTopo('');
-    let modo = 'login';
+    desenharTopo('entrar');
+    desenharRodape();
 
-    document.querySelectorAll('#separadores button').forEach(b => b.addEventListener('click', () => {
-      modo = b.dataset.modo;
-      document.querySelectorAll('#separadores button').forEach(x => x.classList.toggle('ativo', x === b));
-      document.querySelectorAll('.so-registo').forEach(c => c.classList.toggle('oculto', modo === 'login'));
-      document.getElementById('botao').textContent = modo === 'login' ? 'Entrar' : 'Criar conta';
-    }));
+    const $ = id => document.getElementById(id);
+    const parametros = new URLSearchParams(location.search);
 
-    document.getElementById('form').addEventListener('submit', async e => {
-      e.preventDefault();
-      const corpo = {
-        email: document.getElementById('email').value,
-        password: document.getElementById('password').value,
-        nome: document.getElementById('nome').value,
-        turma: document.getElementById('turma').value
-      };
+    // Só aceitamos regressar a páginas deste site. Não basta olhar para o texto com uma regex:
+    // o navegador apaga tabs e mudanças de linha e troca "\" por "/" antes de resolver a morada,
+    // por isso "/%09/outro-site" passava. Resolvemos a morada como o navegador faria, exigimos
+    // a mesma origem e devolvemos a morada COMPLETA (http://este-site/…). Devolver só o caminho
+    // não chegava: "/.//outro-site" normaliza para "//outro-site", que o navegador lê como outro site.
+    function destinoSeguro() {
+      const voltar = parametros.get('voltar') || '';
+      if (!voltar.startsWith('/')) return '/';
       try {
-        const sessao = await api('/auth/' + modo, { method: 'POST', body: JSON.stringify(corpo) });
-        Sessao.guardar(sessao);
-        location.href = new URLSearchParams(location.search).get('voltar') || '/';
+        const destino = new URL(voltar, location.origin);
+        if (destino.origin !== location.origin) return '/';
+        return destino.href;
+      } catch {
+        return '/';
+      }
+    }
+
+    // ---------- Já com sessão? ----------
+    const sessao = Sessao.obter();
+    // Uma sessão guardada noutro formato (antigo ou estragado) não pode travar a página inteira
+    const nomeSessao = sessao && sessao.utilizador && sessao.utilizador.nome;
+    if (sessao && sessao.token) {
+      $('sessao-ativa').innerHTML = `
+        <div class="mensagem mensagem--info entrar__sessao" role="status">
+          <span>Já entraste${nomeSessao ? ` como <strong>${seguro(nomeSessao)}</strong>` : ''}.</span>
+          <span class="entrar__sessao-acoes">
+            <a class="botao botao--texto" href="${seguro(destinoSeguro())}">Continuar</a>
+            <button type="button" class="botao botao--texto" id="trocar">Sair e usar outra conta</button>
+          </span>
+        </div>`;
+      $('trocar').addEventListener('click', () => {
+        try { localStorage.removeItem('sessao'); } catch {}
+        location.reload();
+      });
+    }
+
+    // ---------- Separadores Entrar / Criar conta ----------
+    let modo = 'login';
+    const separadores = [...document.querySelectorAll('#separadores [role="tab"]')];
+
+    function mudarModo(novo, focar) {
+      modo = novo;
+      separadores.forEach(s => {
+        const ativo = s.dataset.modo === modo;
+        s.setAttribute('aria-selected', ativo);
+        s.tabIndex = ativo ? 0 : -1;
+        if (ativo) { $('form').setAttribute('aria-labelledby', s.id); if (focar) s.focus(); }
+      });
+      const registo = modo === 'registo';
+      document.querySelectorAll('.so-registo').forEach(c => c.classList.toggle('oculto', !registo));
+      document.querySelectorAll('.so-login').forEach(c => c.classList.toggle('oculto', registo));
+      $('nome').required = registo;
+      $('palavra-passe').autocomplete = registo ? 'new-password' : 'current-password';
+      // A ajuda "Pelo menos 8 caracteres" só é anunciada no registo
+      // (o leitor de ecrã lê aria-describedby mesmo quando o elemento está escondido)
+      descreverPasse();
+      $('botao').textContent = registo ? 'Criar conta' : 'Entrar';
+      $('entrar-titulo').textContent = registo ? 'Criar conta no Reencontrar' : 'Entrar no Reencontrar';
+      aviso($('aviso'));
+      limparErros();
+    }
+
+    separadores.forEach((s, i) => {
+      s.addEventListener('click', () => mudarModo(s.dataset.modo));
+      s.addEventListener('keydown', e => {
+        const passo = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+        if (!passo) return;
+        e.preventDefault();
+        const proximo = separadores[(i + passo + separadores.length) % separadores.length];
+        mudarModo(proximo.dataset.modo, true);
+      });
+    });
+
+    if (parametros.get('modo') === 'registo') mudarModo('registo');
+
+    // ---------- Mostrar / esconder palavra-passe ----------
+    $('mostrar').addEventListener('click', () => {
+      const visivel = $('palavra-passe').type === 'text';
+      $('palavra-passe').type = visivel ? 'password' : 'text';
+      $('mostrar').textContent = visivel ? 'Mostrar' : 'Esconder';
+      $('mostrar').setAttribute('aria-pressed', !visivel);
+    });
+
+    // ---------- Validação em linha ----------
+    // aria-describedby da palavra-passe = ajuda (só no registo) + mensagem de erro (se já existir)
+    function descreverPasse() {
+      const ids = [modo === 'registo' ? 'passe-ajuda' : '', $('palavra-passe-erro') ? 'palavra-passe-erro' : ''].filter(Boolean);
+      if (ids.length) $('palavra-passe').setAttribute('aria-describedby', ids.join(' '));
+      else $('palavra-passe').removeAttribute('aria-describedby');
+    }
+    function erroCampo(input, texto) {
+      const campo = input.closest('.campo');
+      let p = campo.querySelector('.campo__erro');
+      if (!p) {
+        p = document.createElement('p');
+        p.className = 'campo__erro';
+        p.id = input.id + '-erro';
+        campo.appendChild(p);
+        input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'), p.id].filter(Boolean).join(' '));
+      }
+      p.textContent = texto;
+      input.setAttribute('aria-invalid', 'true');
+    }
+    function limparErros() {
+      document.querySelectorAll('#form .campo__erro').forEach(p => { p.textContent = ''; });
+      document.querySelectorAll('#form [aria-invalid]').forEach(i => i.removeAttribute('aria-invalid'));
+    }
+    function validar() {
+      limparErros();
+      const erros = [];
+      const email = $('email').value.trim().toLowerCase();
+      const passe = $('palavra-passe').value;
+      if (modo === 'registo' && !$('nome').value.trim()) erros.push([$('nome'), 'Escreve o teu nome.']);
+      if (!email) erros.push([$('email'), 'Escreve o teu e-mail da escola.']);
+      // O domínio da escola só é exigido ao criar conta (é a regra do servidor). Ao entrar,
+      // contas antigas com outro domínio têm de continuar a funcionar.
+      else if (modo === 'registo' && !/^[^\s@]+@valdorio\.net$/.test(email)) erros.push([$('email'), 'Usa o teu e-mail da escola (@valdorio.net).']);
+      else if (!/^[^\s@]+@[^\s@]+$/.test(email)) erros.push([$('email'), 'Este e-mail não parece completo.']);
+      if (!passe) erros.push([$('palavra-passe'), 'Escreve a palavra-passe.']);
+      else if (modo === 'registo' && passe.length < 8) erros.push([$('palavra-passe'), 'A palavra-passe precisa de pelo menos 8 caracteres.']);
+      erros.forEach(([input, texto]) => erroCampo(input, texto));
+      if (erros.length) erros[0][0].focus();
+      return !erros.length;
+    }
+
+    // ---------- Enviar ----------
+    $('form').addEventListener('submit', async e => {
+      e.preventDefault();
+      aviso($('aviso'));
+      if (!validar()) return;
+
+      const botao = $('botao');
+      const textoBotao = botao.textContent;
+      botao.disabled = true;
+      botao.textContent = modo === 'login' ? 'A entrar…' : 'A criar conta…';
+
+      // A API ainda chama "password" ao campo (nome interno; na interface é "Palavra-passe")
+      const corpo = { email: $('email').value.trim(), password: $('palavra-passe').value };
+      if (modo === 'registo') { corpo.nome = $('nome').value.trim(); corpo.turma = $('turma').value.trim(); }
+
+      try {
+        const dados = await api('/auth/' + modo, { method: 'POST', body: JSON.stringify(corpo) });
+        Sessao.guardar(dados);
+        location.href = destinoSeguro();
       } catch (erro) {
-        document.getElementById('aviso').innerHTML = `<div class="mensagem erro">${seguro(erro.message)}</div>`;
+        // Rede de segurança para mensagens antigas da API: "password" → "palavra-passe", "email" → "e-mail" (pt-PT)
+        aviso($('aviso'), 'erro', erro.message.replace(/password/gi, 'palavra-passe').replace(/\bEmail\b/g, 'E-mail').replace(/\bemail\b/g, 'e-mail'));
+        botao.disabled = false;
+        botao.textContent = textoBotao;
       }
     });
   </script>

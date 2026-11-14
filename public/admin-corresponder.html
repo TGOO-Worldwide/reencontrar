@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Corresponder — Reencontrar</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon-32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/estilo.css">
+  <link rel="stylesheet" href="/css/paginas/admin.css">
+</head>
+<body>
+  <header class="topo" id="topo"></header>
+
+  <main class="contentor pagina adm" id="conteudo">
+    <nav class="adm-migalhas" aria-label="Caminho"><a href="/admin.html">Secretaria</a> <span aria-hidden="true">/</span> Corresponder</nav>
+    <div class="adm-cabecalho">
+      <div>
+        <h1>Corresponder</h1>
+        <p class="adm-lead">Compara o pedido do aluno com o objeto encontrado, lado a lado, antes de confirmar.</p>
+      </div>
+    </div>
+
+    <div class="adm-corr" id="corr">
+      <!-- Lista de pedidos pendentes (à esquerda no computador) -->
+      <aside class="adm-corr__lista" aria-labelledby="titulo-lista">
+        <h2 id="titulo-lista">Perdidos pendentes <b class="adm-contador" id="c-pendentes">–</b></h2>
+        <div id="lista-pendentes"></div>
+      </aside>
+
+      <!-- Comparação -->
+      <section class="adm-corr__painel" aria-busy="false" id="painel" tabindex="-1" aria-label="Comparação">
+        <div id="conteudo-painel"></div>
+      </section>
+    </div>
+  </main>
+
+  <dialog class="adm-dialogo" id="dialogo" aria-labelledby="dialogo-titulo" aria-describedby="dialogo-texto">
+    <form method="dialog">
+      <h2 id="dialogo-titulo"></h2>
+      <div id="dialogo-texto"></div>
+      <div class="adm-dialogo__acoes">
+        <button class="botao botao--texto" value="cancelar" type="submit">Cancelar</button>
+        <button class="botao" value="confirmar" type="submit" id="dialogo-ok">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="adm-toast" id="toast" role="status" aria-live="polite"></div>
+  <footer id="rodape"></footer>
+
+  <script src="/vendor/lucide/lucide.min.js"></script>
+  <script src="/js/comum.js"></script>
+  <script>
+    if (!Sessao.obter()) location.replace('/entrar.html?voltar=' + encodeURIComponent(location.pathname + location.search));
+    else if (!Sessao.ehStaff()) location.replace('/');
+    desenharTopo('admin');
+    if (typeof desenharRodape === 'function') desenharRodape();
+
+    const $ = id => document.getElementById(id);
+    const pintarIcones = () => desenharIcones();
+    const codigoRC = codigoAchado;   // RC- + id com 4 dígitos (base comum)
+    const dia = v => v ? dataPT(String(v).slice(0, 10)) : '—';
+    // Compara textos sem maiúsculas nem acentos ("Azul" = "azul", "Cinzento" = "cinzento")
+    const normal = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+    // ---------- Diálogo de confirmação e toast ----------
+    function confirmar({ titulo, texto, acao = 'Confirmar', perigo = false }) {
+      const dialogo = $('dialogo');
+      const origem = document.activeElement;
+      $('dialogo-titulo').textContent = titulo;
+      $('dialogo-texto').innerHTML = texto;            // quem chama já passou os dados por seguro()
+      $('dialogo-ok').textContent = acao;
+      $('dialogo-ok').classList.toggle('botao--perigo', perigo);
+      dialogo.returnValue = '';
+      dialogo.showModal();
+      // Resolve no primeiro sinal que chegar: botão do formulário, Esc ou o evento close
+      // (o close chega numa tarefa à parte e, com a página em segundo plano, pode atrasar-se).
+      const form = dialogo.querySelector('form');
+      return new Promise(resolver => {
+        let feito = false;
+        const fim = valor => {
+          if (feito) return;
+          feito = true;
+          form.removeEventListener('submit', aoSubmeter);
+          dialogo.removeEventListener('cancel', aoCancelar);
+          dialogo.removeEventListener('close', aoFechar);
+          if (dialogo.open) dialogo.close();
+          origem?.focus?.();
+          resolver(valor);
+        };
+        const aoSubmeter = e => fim(e.submitter?.value === 'confirmar');
+        const aoCancelar = () => fim(false);
+        const aoFechar = () => fim(dialogo.returnValue === 'confirmar');
+        form.addEventListener('submit', aoSubmeter);
+        dialogo.addEventListener('cancel', aoCancelar);
+        dialogo.addEventListener('close', aoFechar);
+      });
+    }
+    let temporizadorToast;
+    function toast(texto) {
+      $('toast').textContent = texto;
+      $('toast').classList.add('adm-toast--visivel');
+      clearTimeout(temporizadorToast);
+      temporizadorToast = setTimeout(() => $('toast').classList.remove('adm-toast--visivel'), 4500);
+    }
+
+    // ---------- Estado da página ----------
+    const estado = {
+      perdidosAdmin: [],     // todos os perdidos (para saber autor e turma)
+      correspondencias: [],  // confirmadas
+      item: null,            // item aberto
+      candidatos: [],        // Sugestao[] (+ candidatos escolhidos à mão)
+      indice: 0
+    };
+
+    const idValido = v => /^\d+$/.test(v || '') ? Number(v) : null;
+
+    function ladoCorr(c, lado) {
+      const o = c[lado] || {};
+      return { id: Number(o.id ?? c[lado + '_id']), titulo: o.titulo ?? c[lado + '_titulo'] };
+    }
+    const corrDoItem = item => estado.correspondencias.find(c =>
+      ladoCorr(c, item.tipo === 'perdido' ? 'perdido' : 'encontrado').id === Number(item.id));
+    const autorDe = idPerdido => estado.perdidosAdmin.find(p => Number(p.id) === Number(idPerdido));
+
+    // ---------- Lista da esquerda ----------
+    function desenharLista() {
+      const pendentes = estado.perdidosAdmin
+        .filter(p => p.estado === 'pendente')
+        .sort((a, b) => (Number(b.n_sugestoes) || 0) - (Number(a.n_sugestoes) || 0));
+      $('c-pendentes').textContent = pendentes.length;
+      if (!pendentes.length) {
+        $('lista-pendentes').innerHTML = `<div class="adm-vazio">${icone('circle-check')}<p><strong>Nenhum pedido pendente.</strong><br>Bom trabalho.</p></div>`;
+        return pintarIcones();
+      }
+      const atual = estado.item && estado.item.tipo === 'perdido' ? Number(estado.item.id) : null;
+      $('lista-pendentes').innerHTML = `<ul class="adm-corr__itens">${pendentes.map(p => {
+        const n = Number(p.n_sugestoes) || 0;
+        return `<li><a href="?item=${Number(p.id)}" data-item="${Number(p.id)}" ${Number(p.id) === atual ? 'aria-current="true"' : ''}>
+          <span class="adm-mini">${p.imagem_url ? `<img src="${seguro(p.imagem_url)}" alt="" loading="lazy">` : icone(p.icone || 'package')}</span>
+          <span class="adm-corr__texto">
+            <span class="adm-linha__titulo">${seguro(p.titulo)}</span>
+            <span class="adm-linha__meta">${seguro(p.autor || 'Aluno')} · ${dia(p.data_ocorrencia)}</span>
+            ${n ? `<span class="adm-selo">${n} ${n === 1 ? 'sugestão' : 'sugestões'}</span>` : '<span class="adm-selo adm-selo--neutro">Sem sugestões</span>'}
+          </span></a></li>`;
+      }).join('')}</ul>`;
+      pintarIcones();
+    }
+
+    $('lista-pendentes').addEventListener('click', e => {
+      const a = e.target.closest('[data-item]');
+      if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;   // deixa abrir noutro separador
+      e.preventDefault();
+      abrirItem(Number(a.dataset.item), null, true);
+    });
+
+    // ---------- Abrir um item (perdido ou encontrado) ----------
+    async function abrirItem(id, comId, mudarURL) {
+      if (mudarURL) history.pushState({ id }, '', '?item=' + id);
+      $('corr').classList.add('adm-corr--com-item');
+      const el = $('conteudo-painel');
+      $('painel').setAttribute('aria-busy', 'true');
+      el.innerHTML = '<div class="adm-carregar"><span class="esqueleto"></span><span class="esqueleto"></span></div>';
+      try {
+        const item = await api('/itens/' + id);
+        estado.item = item;
+        estado.candidatos = [];
+        estado.indice = 0;
+        estado.reservadoReclamacao = false;
+        // Um encontrado pode estar reservado por um "Isto é meu!" aprovado (a lista da staff diz se está livre)
+        // (GET /itens/:id já traz "livre" nos encontrados: sem correspondência ativa, livre === false = "Isto é meu!" aprovado)
+        if (item.tipo === 'encontrado' && item.estado === 'por_levantar' && !corrDoItem(item)) {
+          estado.reservadoReclamacao = item.livre === false;
+        }
+        const livre = !estado.reservadoReclamacao && ((item.tipo === 'perdido' && item.estado === 'pendente') ||
+                      (item.tipo === 'encontrado' && item.estado === 'por_levantar' && !corrDoItem(item)));
+        if (livre) {
+          estado.candidatos = await api('/correspondencias/sugestoes?item_id=' + id);
+          if (comId) await escolherCandidato(comId).catch(falha => toast(falha.message));
+        }
+        desenharLista();
+        desenharPainel();
+      } catch (erro) {
+        el.innerHTML = `<div class="mensagem mensagem--erro" role="alert">${seguro(erro.message)}</div>${voltarLista()}`;
+      } finally {
+        $('painel').setAttribute('aria-busy', 'false');
+      }
+    }
+
+    // Põe um candidato à frente: se não estiver nas sugestões, vai buscá-lo (comparação manual)
+    async function escolherCandidato(comId) {
+      let i = estado.candidatos.findIndex(s => Number(s.item?.id) === Number(comId));
+      if (i < 0) {
+        const outro = await api('/itens/' + comId);
+        if (outro.tipo === estado.item.tipo) throw new Error(`${codigoRC(comId)} é do mesmo tipo. Escolhe um ${estado.item.tipo === 'perdido' ? 'encontrado' : 'pedido de perdido'}.`);
+        estado.candidatos.unshift({ item: outro, nivel: null, pontuacao: null, motivos: [], manual: true });
+        i = 0;
+      }
+      estado.indice = i;
+    }
+
+    function voltarLista() {
+      return `<a class="botao botao--texto adm-corr__voltar" href="/admin-corresponder.html" data-voltar>${icone('arrow-left')} Todos os pedidos</a>`;
+    }
+
+    // ---------- Comparação lado a lado ----------
+    function marca(ok, texto) {
+      if (ok === true) return `<span class="adm-coincide">${icone('check')}<span class="sr-only">Coincide:</span> ${texto}</span>`;
+      if (ok === false) return `<span class="adm-difere"><span class="sr-only">Diferente:</span> ${texto}</span>`;
+      return `<span>${texto}</span>`;
+    }
+
+    function linhasComparacao(perdido, encontrado) {
+      const dias = (perdido.data_ocorrencia && encontrado.data_ocorrencia)
+        ? Math.round((new Date(String(encontrado.data_ocorrencia).slice(0, 10)) - new Date(String(perdido.data_ocorrencia).slice(0, 10))) / 86400000)
+        : null;
+      const mesmaCor = perdido.cor && encontrado.cor ? normal(perdido.cor) === normal(encontrado.cor) : null;
+      const mesmoTam = perdido.tamanho && encontrado.tamanho ? normal(perdido.tamanho) === normal(encontrado.tamanho) : null;
+      const linhas = [
+        ['Categoria', perdido.categoria, encontrado.categoria, Number(perdido.categoria_id) === Number(encontrado.categoria_id)],
+        ['Cor', perdido.cor || '—', encontrado.cor || '—', mesmaCor],
+        ['Local', perdido.local || 'Não sabe', encontrado.local || '—',
+          perdido.local_id && encontrado.local_id ? Number(perdido.local_id) === Number(encontrado.local_id) : null],
+        ['Data', 'Perdido a ' + dia(perdido.data_ocorrencia), 'Encontrado a ' + dia(encontrado.data_ocorrencia),
+          dias === null ? null : (dias >= -2 && dias <= 14)]
+      ];
+      if (perdido.tamanho || encontrado.tamanho) linhas.push(['Tamanho', perdido.tamanho || '—', encontrado.tamanho || '—', mesmoTam]);
+      return linhas.map(([rotulo, a, b, ok]) => `
+        <div class="adm-comp__linha">
+          <span class="adm-comp__rotulo">${rotulo}</span>
+          <span class="adm-comp__valor">${marca(ok, seguro(a))}</span>
+          <span class="adm-comp__valor">${marca(ok, seguro(b))}</span>
+        </div>`).join('') + `
+        <div class="adm-comp__linha">
+          <span class="adm-comp__rotulo">Descrição</span>
+          <span class="adm-comp__valor adm-comp__descricao">${seguro(perdido.descricao || '—')}</span>
+          <span class="adm-comp__valor adm-comp__descricao">${seguro(encontrado.descricao || '—')}</span>
+        </div>`;
+    }
+
+    function cabecaLado(item, papel) {
+      const autor = item.tipo === 'perdido' ? autorDe(item.id) : null;
+      return `
+        <div class="adm-comp__lado">
+          <p class="adm-comp__papel">${papel}</p>
+          <div class="adm-comp__foto">${item.imagem_url
+            ? `<img src="${seguro(item.imagem_url)}" alt="Foto: ${seguro(item.titulo)}">`
+            : `<span class="adm-comp__sem-foto">${icone(item.icone || 'package')}<span>Sem foto</span></span>`}</div>
+          <p class="adm-comp__titulo">${seguro(item.titulo)}</p>
+          <p class="adm-linha__meta"><span class="adm-codigo">${codigoRC(item.id)}</span>${autor ? ` · ${seguro(autor.autor || '')}${autor.turma ? ' · ' + seguro(autor.turma) : ''}` : ''}</p>
+        </div>`;
+    }
+
+    function comparacao(perdido, encontrado) {
+      return `
+        <div class="adm-comp">
+          <div class="adm-comp__cabeca">${cabecaLado(perdido, 'Perdido')}${cabecaLado(encontrado, 'Encontrado')}</div>
+          ${linhasComparacao(perdido, encontrado)}
+        </div>`;
+    }
+
+    function nivelHTML(s) {
+      if (!s.nivel) return '<span class="adm-nivel adm-nivel--manual">Escolhido à mão</span>';
+      const forte = s.nivel === 'forte';
+      return `<span class="adm-nivel ${forte ? 'adm-nivel--forte' : ''}">${forte ? 'Forte' : 'Possível'}</span>`;
+    }
+
+    const NOMES_ESTADO = {
+      pendente: 'Pendente', encontrado: 'Encontrado · pronto a levantar', devolvido: 'Encontrado · entregue',
+      nao_encontrado: 'Não encontrado', arquivado: 'Arquivado', por_levantar: 'Por levantar', entregue: 'Entregue'
+    };
+    const capsula = item => typeof badgeEstado === 'function'
+      ? badgeEstado(item.tipo, item.estado)
+      : `<span class="estado">${seguro(NOMES_ESTADO[item.estado] || item.estado)}</span>`;
+
+    // Formulário pequeno: comparar com qualquer item pelo código RC-0000 (ou só o número)
+    function formManual() {
+      const outro = estado.item.tipo === 'perdido' ? 'encontrado' : 'pedido de perdido';
+      return `
+        <form class="adm-manual" data-manual novalidate>
+          <label for="manual-codigo" class="adm-rotulo">Comparar com outro ${outro}</label>
+          <div class="adm-entrega__linha">
+            <input class="entrada" id="manual-codigo" placeholder="RC-0012" autocomplete="off" spellcheck="false" maxlength="12" aria-describedby="manual-erro">
+            <button class="botao botao--secundario" type="submit">Comparar</button>
+          </div>
+          <p class="campo__erro" id="manual-erro" hidden></p>
+        </form>`;
+    }
+
+    function desenharPainel() {
+      const item = estado.item;
+      const el = $('conteudo-painel');
+      const papel = item.tipo === 'perdido' ? 'Pedido' : 'Encontrado';
+      const corr = corrDoItem(item);
+      let html = `${voltarLista()}
+        <div class="adm-corr__cabeca">
+          <h2>${papel} <span class="adm-codigo">${codigoRC(item.id)}</span> · ${seguro(item.titulo)}</h2>
+          ${corr ? badgeEstado('correspondencia', 'confirmada') : capsula(item)}
+        </div>`;
+
+      if (corr) {
+        // Já há correspondência confirmada: mostra o par, o código e a opção de anular
+        const outroId = ladoCorr(corr, item.tipo === 'perdido' ? 'encontrado' : 'perdido').id;
+        html += `
+          <div class="adm-confirmada">
+            <p>${icone('circle-check')} Correspondência confirmada a ${dia(corr.criado_em)} · código de levantamento
+              <span class="adm-codigo adm-codigo--forte">${seguro(corr.codigo_devolucao || '—')}</span></p>
+          </div>
+          <div id="par-confirmado"><div class="adm-carregar"><span class="esqueleto"></span></div></div>
+          <div class="adm-corr__acoes">
+            <button class="botao botao--secundario" type="button" data-acao="anular" data-id="${Number(corr.id)}">Anular correspondência</button>
+          </div>`;
+        el.innerHTML = html;
+        pintarIcones();
+        api('/itens/' + outroId).then(outro => {
+          const [p, e] = item.tipo === 'perdido' ? [item, outro] : [outro, item];
+          $('par-confirmado').innerHTML = comparacao(p, e);
+          pintarIcones();
+        }).catch(erro => { $('par-confirmado').innerHTML = `<div class="mensagem mensagem--erro">${seguro(erro.message)}</div>`; });
+        return;
+      }
+
+      if (estado.reservadoReclamacao) {
+        html += '<div class="mensagem mensagem--info">Este objeto está reservado por um pedido «Isto é meu!» aprovado. Entrega-o com o código no painel.</div>';
+        el.innerHTML = html;
+        return pintarIcones();
+      }
+      const livre = (item.tipo === 'perdido' && item.estado === 'pendente') || (item.tipo === 'encontrado' && item.estado === 'por_levantar');
+      if (!livre) {
+        html += `<div class="mensagem mensagem--info">Este ${item.tipo === 'perdido' ? 'pedido' : 'objeto'} não está à espera de correspondência (${seguro(NOMES_ESTADO[item.estado] || item.estado)}).</div>`;
+        if (item.tipo === 'perdido' && item.estado === 'nao_encontrado') {
+          html += `<div class="adm-corr__acoes"><button class="botao" type="button" data-acao="reabrir">Reabrir pedido</button></div>`;
+        }
+        el.innerHTML = html;
+        return pintarIcones();
+      }
+
+      const n = estado.candidatos.length;
+      if (!n) {
+        html += `<div class="adm-vazio">${icone('search-x')}<p><strong>Sem ${item.tipo === 'perdido' ? 'encontrados parecidos' : 'pedidos parecidos'} por agora.</strong><br>
+          ${item.tipo === 'perdido' ? 'Quando registares um objeto semelhante, aparece aqui.' : 'Quando um aluno reportar algo semelhante, aparece aqui.'}</p></div>
+          ${formManual()}`;
+        if (item.tipo === 'perdido') html += `<div class="adm-corr__acoes"><button class="botao botao--texto" type="button" data-acao="nao-encontrado">Marcar como não encontrado</button></div>`;
+        el.innerHTML = html;
+        return pintarIcones();
+      }
+
+      const s = estado.candidatos[estado.indice];
+      const [perdido, encontrado] = item.tipo === 'perdido' ? [item, s.item] : [s.item, item];
+      html += `
+        <div class="adm-candidato">
+          <div class="adm-candidato__topo">
+            <div class="adm-candidato__nivel">${nivelHTML(s)}</div>
+            ${s.motivos?.length ? `<ul class="adm-motivos" aria-label="Porque coincide">${s.motivos.map(m => `<li>${seguro(m)}</li>`).join('')}</ul>` : ''}
+            <div class="adm-candidato__nav" role="group" aria-label="Candidatos">
+              <button class="botao botao--secundario botao--compacto" type="button" data-acao="anterior" aria-label="Candidato anterior" ${n < 2 ? 'disabled' : ''}>${icone('chevron-left')}</button>
+              <span aria-live="polite">${estado.indice + 1} de ${n}</span>
+              <button class="botao botao--secundario botao--compacto" type="button" data-acao="seguinte" aria-label="Candidato seguinte" ${n < 2 ? 'disabled' : ''}>${icone('chevron-right')}</button>
+            </div>
+          </div>
+          ${comparacao(perdido, encontrado)}
+        </div>
+        <div class="adm-corr__acoes">
+          <button class="botao" type="button" data-acao="confirmar">Confirmar correspondência</button>
+          ${n > 1 ? '<button class="botao botao--secundario" type="button" data-acao="seguinte">Não é este</button>' : ''}
+          ${item.tipo === 'perdido' ? '<button class="botao botao--texto" type="button" data-acao="nao-encontrado">Marcar como não encontrado</button>' : ''}
+        </div>
+        ${formManual()}`;
+      el.innerHTML = html;
+      pintarIcones();
+    }
+
+    // ---------- Ações ----------
+    $('conteudo-painel').addEventListener('click', async e => {
+      if (e.target.closest('[data-voltar]') && !(e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        history.pushState({}, '', location.pathname);
+        return mostrarInicio();
+      }
+      const botao = e.target.closest('[data-acao]');
+      if (!botao) return;
+      const item = estado.item;
+      const n = estado.candidatos.length;
+      try {
+        switch (botao.dataset.acao) {
+          case 'anterior': estado.indice = (estado.indice - 1 + n) % n; desenharPainel(); return focarNav('anterior');
+          case 'seguinte': estado.indice = (estado.indice + 1) % n; desenharPainel(); return focarNav('seguinte');
+          case 'confirmar': {
+            const s = estado.candidatos[estado.indice];
+            const [p, en] = item.tipo === 'perdido' ? [item, s.item] : [s.item, item];
+            const autor = autorDe(p.id);
+            const ok = await confirmar({
+              titulo: 'Confirmar correspondência?',
+              texto: `<p>O encontrado <strong>${seguro(en.titulo)}</strong> <span class="adm-codigo">${codigoRC(en.id)}</span>
+                é do pedido <strong>${seguro(p.titulo)}</strong> <span class="adm-codigo">${codigoRC(p.id)}</span>${autor?.autor ? ` de ${seguro(autor.autor)}` : ''}?</p>
+                <p class="adm-dialogo__nota">O aluno passa a ver o código de levantamento em «Os meus pedidos». O objeto continua na galeria, mas mais ninguém o pode pedir com «Isto é meu!».</p>`,
+              acao: 'Confirmar correspondência'
+            });
+            if (!ok) return;
+            const r = await api('/correspondencias', { method: 'POST', body: JSON.stringify({ perdido_id: Number(p.id), encontrado_id: Number(en.id) }) });
+            toast(`Correspondência confirmada. Código ${r.codigo_devolucao}.`);
+            await recarregarDados();
+            return reabrir(item.id);
+          }
+          case 'anular': {
+            const ok = await confirmar({
+              titulo: 'Anular correspondência?',
+              texto: '<p>O código deixa de valer, o objeto volta a estar livre e o pedido do aluno volta a pendente.</p>',
+              acao: 'Anular', perigo: true
+            });
+            if (!ok) return;
+            await api(`/correspondencias/${botao.dataset.id}/anular`, { method: 'POST' });
+            toast('Correspondência anulada.');
+            await recarregarDados();
+            return reabrir(item.id);
+          }
+          case 'nao-encontrado': {
+            const ok = await confirmar({
+              titulo: 'Marcar como não encontrado?',
+              texto: `<p>O pedido <strong>${seguro(item.titulo)}</strong> fecha como «Não encontrado». O aluno vê esse estado e podes reabri-lo mais tarde.</p>`,
+              acao: 'Marcar não encontrado'
+            });
+            if (!ok) return;
+            await api(`/itens/${item.id}/estado`, { method: 'PATCH', body: JSON.stringify({ estado: 'nao_encontrado' }) });
+            toast('Pedido marcado como não encontrado.');
+            await recarregarDados();
+            return reabrir(item.id);
+          }
+          case 'reabrir':
+            await api(`/itens/${item.id}/estado`, { method: 'PATCH', body: JSON.stringify({ estado: 'pendente' }) });
+            toast('Pedido reaberto.');
+            await recarregarDados();
+            return reabrir(item.id);
+        }
+      } catch (erro) {
+        toast(erro.message);
+        await recarregarDados();
+        reabrir(item.id);
+      }
+    });
+
+    // Volta a abrir o mesmo item depois de uma ação; o foco vai para o painel (o botão já não existe)
+    async function reabrir(id) {
+      await abrirItem(Number(id), null, false);
+      $('painel').focus();
+    }
+
+    function focarNav(qual) {
+      document.querySelector(`.adm-candidato__nav [data-acao="${qual}"]`)?.focus();
+    }
+
+    // Comparação manual por código RC-0012 (ou só 12)
+    $('conteudo-painel').addEventListener('submit', async e => {
+      if (!e.target.matches('[data-manual]')) return;
+      e.preventDefault();
+      const campo = $('manual-codigo'), erro = $('manual-erro');
+      const m = campo.value.toUpperCase().replace(/\s/g, '').match(/^(?:RC-?)?0*(\d{1,9})$/);
+      if (!m) {
+        erro.textContent = 'Escreve o código da etiqueta, por exemplo RC-0012.'; erro.hidden = false;
+        campo.setAttribute('aria-invalid', 'true'); return campo.focus();
+      }
+      try {
+        await escolherCandidato(Number(m[1]));
+        desenharPainel();
+        document.querySelector('.adm-candidato__nav [data-acao="seguinte"]')?.focus();
+      } catch (falha) {
+        $('manual-erro').textContent = falha.message; $('manual-erro').hidden = false;
+        $('manual-codigo').setAttribute('aria-invalid', 'true');
+        $('manual-codigo').focus();
+      }
+    });
+
+    // ---------- Início (sem item escolhido) ----------
+    function mostrarInicio() {
+      estado.item = null;
+      $('corr').classList.remove('adm-corr--com-item');
+      desenharLista();
+      $('conteudo-painel').innerHTML = `<div class="adm-vazio adm-vazio--grande">${icone('git-compare')}
+        <p><strong>Escolhe um pedido da lista.</strong><br>Também podes abrir esta página a partir de qualquer objeto no painel («Procurar dono»).</p></div>`;
+      pintarIcones();
+    }
+
+    async function recarregarDados() {
+      // Só os perdidos "vivos" (a lista completa tem limite e cresce com o histórico de devolvidos/arquivados)
+      const porEstado = e => api('/itens/admin?tipo=perdido&estado=' + e);
+      const [perdidos, corrs] = await Promise.all([
+        Promise.all(['pendente', 'encontrado', 'nao_encontrado'].map(porEstado))
+          .then(listas => listas.flat()).catch(() => estado.perdidosAdmin),
+        api('/correspondencias?estado=confirmada').catch(() => estado.correspondencias)
+      ]);
+      estado.perdidosAdmin = perdidos || [];
+      estado.correspondencias = corrs || [];
+    }
+
+    async function arrancar() {
+      $('lista-pendentes').innerHTML = '<div class="adm-carregar"><span class="esqueleto"></span><span class="esqueleto"></span><span class="esqueleto"></span></div>';
+      try {
+        await recarregarDados();
+      } catch (erro) {
+        $('lista-pendentes').innerHTML = `<div class="mensagem mensagem--erro" role="alert">${seguro(erro.message)}</div>`;
+      }
+      const id = idValido(new URLSearchParams(location.search).get('item'));
+      if (id) abrirItem(id, idValido(new URLSearchParams(location.search).get('com')), false);
+      else mostrarInicio();
+    }
+
+    // Botões "voltar/avançar" do navegador
+    window.addEventListener('popstate', () => {
+      const id = idValido(new URLSearchParams(location.search).get('item'));
+      if (id) abrirItem(id, null, false); else mostrarInicio();
+    });
+
+    arrancar();
+  </script>
+</body>
+</html>

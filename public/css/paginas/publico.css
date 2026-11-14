@@ -1,0 +1,226 @@
+/* =========================================================
+   Páginas públicas: início (index), detalhe do objeto (item) e entrar.
+   Só usa os tokens de /css/estilo.css (cores, espaçamentos --e-*, raios --raio-*).
+   Telemóvel primeiro: as regras base são para ecrãs pequenos e os
+   @media (min-width) acrescentam o que muda no ecrã largo.
+   ========================================================= */
+
+/* =========================================================
+   HERO (index.html) — palco azul-marinho com vídeo
+   ========================================================= */
+/* O palco sangra até às bordas do ecrã (sem margem nem cantos) para o texto
+   poder alinhar com a margem do .contentor: o título começa na mesma linha
+   vertical que o logótipo e a galeria (16px no telemóvel, até 1200px centrados). */
+.heroi { padding: 0; }
+.heroi__palco {
+  /* .palco (estilo.css) dá o fundo, a linha verde→azul de 3px e o foco verde-claro */
+  border-radius: 0;
+  display: flex; align-items: flex-end;
+}
+.heroi__video {
+  position: absolute; inset: 0; z-index: -2;
+  width: 100%; height: 100%;
+  object-fit: cover; object-position: 70% 50%;
+}
+/* Véu: no telemóvel escurece de baixo para cima, porque o texto fica em baixo */
+.heroi__veu {
+  position: absolute; inset: 0; z-index: -1;
+  background: var(--palco-video-telemovel);
+}
+/* Sem vídeo o véu não tem nada para escurecer: fica só o fundo do palco */
+.heroi__palco--sem-video .heroi__veu { display: none; }
+/* Margem esquerda = a do .contentor: margem lateral no ecrã pequeno; no grande,
+   metade do que sobra à volta dos 1200px (100% aqui é a largura do palco = a do ecrã) */
+.heroi__texto {
+  width: 100%;
+  padding-block: var(--e-12) var(--e-6);
+  padding-inline: max(var(--margem-lateral), calc((100% - var(--largura-max)) / 2));
+}
+.heroi__texto > * { max-width: 640px; }
+.heroi__titulo { margin-bottom: var(--e-4); }
+.heroi__lead { margin-bottom: var(--e-6); font-size: 16px; line-height: 24px; }
+
+/* Pesquisa: 56px de altura, campo branco com o botão lá dentro */
+.heroi__pesquisa {
+  display: flex; align-items: center; gap: var(--e-2);
+  height: 56px; padding: 0 var(--e-2) 0 var(--e-4); margin-bottom: var(--e-4);
+  background: var(--canvas); color: var(--ink);
+  border-radius: var(--raio-12);
+}
+/* O anel de foco fica no formulário inteiro (verde-claro, porque está sobre o palco escuro) */
+.heroi__pesquisa:focus-within { outline: 2px solid var(--green-bright); outline-offset: 2px; }
+.heroi__pesquisa-icone { display: inline-flex; color: var(--ink-muted); }
+.heroi__pesquisa input {
+  flex: 1; min-width: 0; height: 100%;
+  border: 0; background: transparent; padding: 0;
+  font-size: 16px; line-height: 24px; color: var(--ink);   /* 16px: o iOS não faz zoom ao tocar */
+}
+.heroi__pesquisa input:focus, .heroi__pesquisa input:focus-visible { outline: none; }
+.heroi__pesquisa input::placeholder { color: var(--ink-placeholder); opacity: 1; }
+/* Tira o "x" nativo do type=search no Chrome/Safari (fica desalinhado) */
+.heroi__pesquisa input::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+.heroi__acoes { display: flex; flex-wrap: wrap; gap: var(--e-3); }
+/* Botões nunca partem o texto: se não couberem lado a lado, ficam um por linha */
+.heroi__acoes .botao { flex: 1 1 auto; white-space: nowrap; }
+
+/* Telemóvel: o topo já tem "Perdi uma coisa" sempre visível; repetir o mesmo botão verde
+   no hero, ao lado de "Procurar", diluía a hierarquia. Fica só "Ver achados". */
+@media (max-width: 767px) {
+  .heroi__perdi { display: none; }
+}
+
+@media (min-width: 768px) {
+  .heroi__palco { min-height: min(640px, 78vh); }
+  /* Sem vídeo (ficheiro em falta ou menos movimento) o palco seria um bloco vazio:
+     encolhe para o tamanho do texto e a galeria aparece mais cedo no ecrã */
+  .heroi__palco--sem-video { min-height: 0; }
+  .heroi__veu { background: var(--palco-video); }
+  .heroi__texto { padding-block: var(--e-16) var(--e-12); }
+  .heroi__lead { font-size: 18px; line-height: 28px; margin-bottom: var(--e-8); }
+  .heroi__acoes .botao { flex: 0 0 auto; }
+}
+
+/* Menos movimento: o vídeo nunca aparece (o JS também o pausa) */
+@media (prefers-reduced-motion: reduce) {
+  .heroi__video { display: none; }
+}
+
+/* =========================================================
+   COMO FUNCIONA — três passos ligados por pontos azuis
+   ========================================================= */
+.como-funciona { padding-top: var(--seccao); }
+.como-funciona__lista {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-6);
+  counter-reset: passo;
+}
+/* Telemóvel: passos na vertical, a linha desce de ponto em ponto */
+.como-funciona__passo { position: relative; padding-left: var(--e-8); counter-increment: passo; }
+.como-funciona__passo:not(:last-child)::after {
+  content: ""; position: absolute; left: 3px; top: 20px; bottom: calc(-1 * var(--e-6) + 4px); width: 2px;
+  background: var(--line);
+}
+.como-funciona__ponto {
+  position: absolute; left: 0; top: 10px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--blue-brand);
+  box-shadow: 0 0 0 4px var(--blue-wash);
+}
+.como-funciona__passo h3 { margin-bottom: var(--e-2); }
+.como-funciona__passo h3::before { content: counter(passo) ". "; color: var(--ink-muted); }
+.como-funciona__passo p { margin: 0; color: var(--ink-muted); }
+
+@media (min-width: 768px) {
+  .como-funciona__lista { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e-8); }
+  /* Ecrã largo: passos lado a lado, a linha vai na horizontal por cima */
+  .como-funciona__passo { padding: var(--e-8) 0 0; }
+  .como-funciona__passo:not(:last-child)::after { left: var(--e-6); right: calc(-1 * var(--e-8) + var(--e-2)); top: 3px; bottom: auto; width: auto; height: 2px; }
+  .como-funciona__ponto { top: 0; }
+  .como-funciona__passo p { max-width: 34ch; }
+}
+
+/* =========================================================
+   GALERIA DE ACHADOS
+   ========================================================= */
+.achados { padding-block: var(--seccao); }
+.achados:focus { outline: none; }
+.achados__cabecalho { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--e-4); margin-bottom: var(--e-4); }
+.achados__cabecalho h2 { margin: 0; }
+.achados__contagem { margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-muted); white-space: nowrap; }
+
+.filtros { display: grid; gap: var(--e-4); margin-bottom: var(--e-8); }
+.filtros__linha { display: flex; align-items: flex-end; gap: var(--e-2) var(--e-4); flex-wrap: wrap; }
+.filtros__local { margin: 0; flex: 1 1 100%; }
+.achados__lista { min-height: 240px; }
+
+@media (min-width: 768px) {
+  .achados__cabecalho { margin-bottom: var(--e-6); }
+  .filtros__local { flex: 0 1 320px; }
+}
+
+/* =========================================================
+   DETALHE DO OBJETO (item.html)
+   ========================================================= */
+.detalhe__voltar { margin: 0 0 var(--e-4) calc(-1 * var(--e-2)); }
+.detalhe { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-6); align-items: start; }
+.detalhe__foto {
+  aspect-ratio: 4 / 3; overflow: hidden;
+  border-radius: var(--raio-20); background: var(--surface);
+}
+.detalhe__foto img { width: 100%; height: 100%; object-fit: cover; }
+.detalhe__sem-foto {
+  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-3);
+  padding: var(--e-4); text-align: center;
+  color: var(--ink-muted); font-size: 14px; line-height: 20px;
+}
+.detalhe__sem-foto .icone { width: 48px; height: 48px; stroke-width: 1.5; }
+
+.detalhe__info { display: grid; gap: var(--e-4); min-width: 0; }
+.detalhe__topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3); }
+.detalhe__titulo { margin: 0; overflow-wrap: anywhere; }
+.detalhe__descricao { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.detalhe__nota {
+  margin: 0; padding: var(--e-3) var(--e-4); border-radius: var(--raio-12);
+  background: var(--blue-wash); color: var(--ink);
+  font-size: 14px; line-height: 20px;
+}
+
+/* Pares rótulo / valor */
+.detalhe__dados { margin: 0; border-top: 1px solid var(--line); }
+.detalhe__dado {
+  display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--e-4);
+  padding-block: var(--e-3); border-bottom: 1px solid var(--line);
+}
+/* 14/20 da escala; o padding de 2px alinha a linha de base com o valor (16/24) ao lado */
+.detalhe__dado dt { padding-top: 2px; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.detalhe__dado dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+
+#acoes { display: grid; gap: var(--e-4); margin-top: var(--e-2); }
+#acoes .mensagem { margin: 0; }
+.detalhe__painel { display: grid; gap: var(--e-3); }
+.detalhe__painel p { margin: 0; color: var(--ink-muted); }
+.detalhe__subtitulo { margin: 0; font-size: 20px; line-height: 28px; }
+.detalhe__reclamar { display: grid; gap: var(--e-4); }
+.detalhe__reclamar .campo { margin: 0; }
+.detalhe__reclamar .campo__erro:empty { display: none; }
+.detalhe__cta { display: grid; gap: var(--e-2); }
+.detalhe__cta p { margin: 0; }
+.detalhe__cta .botao, .detalhe__reclamar .botao { width: 100%; }
+
+@media (max-width: 767px) {
+  /* Telemóvel: a foto ocupa a largura toda do ecrã */
+  .detalhe__foto { margin-inline: calc(-1 * var(--margem-lateral)); border-radius: 0; }
+}
+@media (min-width: 960px) {
+  .detalhe { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--e-12); }
+  .detalhe__dado { grid-template-columns: 140px minmax(0, 1fr); }
+  /* A coluna da direita acompanha o scroll enquanto a foto passa */
+  .detalhe__info { position: sticky; top: calc(var(--altura-topo) + var(--e-6)); }
+}
+
+/* =========================================================
+   ENTRAR (login / registo)
+   ========================================================= */
+.entrar__formulario { width: 100%; max-width: 480px; }
+.entrar__formulario h1 { margin-bottom: var(--e-2); }
+.entrar__formulario .lead { margin-bottom: var(--e-6); }
+/* Só dois separadores: não precisa de deslizar, e o overflow cortava o sublinhado do ativo */
+.entrar__separadores { margin-bottom: var(--e-6); overflow: visible; }
+
+.entrar__campos .campo { margin-bottom: var(--e-4); }
+.entrar__campos .campo__erro:empty { display: none; }
+/* Campo da palavra-passe com o botão "Mostrar" lá dentro */
+.entrar__passe { position: relative; }
+.entrar__passe input { width: 100%; padding-right: 104px; }
+.entrar__passe .botao { position: absolute; top: 4px; right: 4px; }
+.entrar__submeter { width: 100%; margin-top: var(--e-2); }
+.entrar__nota { margin: var(--e-4) 0 0; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+/* "Já entraste": texto numa linha e as duas ações por baixo, com alvo de toque de 44px */
+.entrar__sessao { flex-wrap: wrap; align-items: center; row-gap: 0; }
+.entrar__sessao > span:first-child { flex: 1 1 100%; }
+.entrar__sessao-acoes { display: flex; flex-wrap: wrap; gap: 0 var(--e-2); margin-left: calc(-1 * var(--e-2)); }
+.entrar__sessao .botao--texto { color: inherit; font-weight: 600; text-decoration: underline; }
+
+/* Sem painel decorativo: a página é só o formulário, centrado e estreito */
+.entrar { display: grid; justify-items: center; }

@@ -19,8 +19,8 @@ router.post('/registo', async (req, res) => {
     const emailLimpo = String(email || '').trim().toLowerCase();
 
     if (!nome || !emailLimpo || !password) return res.status(400).json({ erro: 'Preenche todos os campos.' });
-    if (!emailLimpo.endsWith(DOMINIO)) return res.status(400).json({ erro: `Usa o teu email da escola (${DOMINIO}).` });
-    if (password.length < 8) return res.status(400).json({ erro: 'A password precisa de pelo menos 8 caracteres.' });
+    if (!emailLimpo.endsWith(DOMINIO)) return res.status(400).json({ erro: `Usa o teu e-mail da escola (${DOMINIO}).` });
+    if (password.length < 8) return res.status(400).json({ erro: 'A palavra-passe precisa de pelo menos 8 caracteres.' });
 
     // bcrypt transforma a password num "hash" irreversível; o 10 é o custo (nº de rondas)
     const hash = await bcrypt.hash(password, 10);
@@ -31,7 +31,7 @@ router.post('/registo', async (req, res) => {
     const utilizador = { id: novo.id, nome: nome.trim(), tipo: 'aluno' };
     res.status(201).json({ token: criarToken(utilizador), utilizador });
   } catch (erro) {
-    if (erro.code === ERRO_DUPLICADO) return res.status(409).json({ erro: 'Já existe uma conta com este email.' });
+    if (erro.code === ERRO_DUPLICADO) return res.status(409).json({ erro: 'Já existe uma conta com este e-mail.' });
     console.error(erro);
     res.status(500).json({ erro: 'Erro ao criar a conta.' });
   }
@@ -48,7 +48,7 @@ router.post('/login', async (req, res) => {
     const u = linhas[0];
     // A mesma mensagem para "email não existe" e "password errada" — não damos pistas a atacantes
     if (!u || !u.ativo || !(await bcrypt.compare(password || '', u.password_hash))) {
-      return res.status(401).json({ erro: 'Email ou password incorretos.' });
+      return res.status(401).json({ erro: 'E-mail ou palavra-passe incorretos.' });
     }
     const utilizador = { id: u.id, nome: u.nome, tipo: u.tipo };
     res.json({ token: criarToken(utilizador), utilizador });

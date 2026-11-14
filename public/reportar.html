@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Perdi uma coisa — Reencontrar</title>
+  <meta name="description" content="Diz à secretaria da Escola Profissional Val do Rio o que perdeste. Só tu e a secretaria veem o pedido.">
+  <link rel="icon" href="/favicon-32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/estilo.css">
+  <link rel="stylesheet" href="/css/paginas/aluno.css">
+</head>
+<body class="pagina-reportar">
+  <a class="sr-only saltar" href="#conteudo">Saltar para o conteúdo</a>
+  <header class="topo" id="topo"></header>
+
+  <main class="contentor pagina" id="conteudo">
+    <div class="reporte" id="reporte">
+      <div class="reporte__principal">
+        <h1 class="reporte__titulo">Perdi uma coisa</h1>
+        <p class="reporte__lead">Diz-nos o que perdeste. A secretaria cruza o teu pedido com os objetos que lhe vão sendo entregues. Só tu e a secretaria veem este pedido.</p>
+
+        <!-- Indicador de passos (base comum): os pontos azuis do logótipo marcam cada passo -->
+        <div id="passos"></div>
+
+        <!-- novalidate: a validação é feita por nós, em linha, com mensagens em português -->
+        <form id="form" novalidate>
+
+          <!-- ---------- Passo 1: categoria ---------- -->
+          <section class="passo" data-passo="1" aria-labelledby="t-passo-1">
+            <h2 class="passo__titulo" id="t-passo-1" tabindex="-1">O que perdeste?</h2>
+            <fieldset class="reporte__grupo" aria-describedby="erro-categoria">
+              <legend class="sr-only">Categoria do objeto</legend>
+              <!-- tabindex=-1: recebe o foco quando o passo 1 é inválido e ainda não há categorias para focar -->
+              <div class="mosaico-categorias" id="mosaico" tabindex="-1">
+                <!-- preenchido com as categorias da API; esqueleto enquanto carrega -->
+                <div class="mosaico__esqueleto esqueleto"></div><div class="mosaico__esqueleto esqueleto"></div>
+                <div class="mosaico__esqueleto esqueleto"></div><div class="mosaico__esqueleto esqueleto"></div>
+              </div>
+              <p class="campo__erro" id="erro-categoria" aria-live="polite" hidden></p>
+            </fieldset>
+          </section>
+
+          <!-- ---------- Passo 2: descrição ---------- -->
+          <section class="passo" data-passo="2" aria-labelledby="t-passo-2" hidden>
+            <h2 class="passo__titulo" id="t-passo-2" tabindex="-1">Descreve o objeto</h2>
+
+            <div class="campo">
+              <label for="descricao">Descrição <span class="obrigatorio">(obrigatória)</span></label>
+              <textarea id="descricao" name="descricao" rows="6" maxlength="1000" required
+                aria-describedby="ajuda-descricao contador-descricao erro-descricao"
+                placeholder="Ex.: Mochila Eastpak azul-marinho, com um porta-chaves do Benfica no fecho."></textarea>
+              <div class="reporte__ajuda-linha">
+                <p class="campo__ajuda" id="ajuda-descricao">Marca, cor, autocolantes, riscos: tudo o que o distinga. Pelo menos 10 caracteres.</p>
+                <!-- sem aria-live: anunciar cada tecla seria ruído para o leitor de ecrã -->
+                <p class="campo__ajuda reporte__contador" id="contador-descricao">0 / 1000</p>
+              </div>
+              <p class="campo__erro" id="erro-descricao" aria-live="polite" hidden></p>
+              <!-- Chips que acrescentam um começo de frase à descrição -->
+              <div class="reporte__sugestoes" role="group" aria-label="Acrescentar à descrição">
+                <button type="button" class="chip" data-inserir="Marca: ">+ Marca</button>
+                <button type="button" class="chip" data-inserir="Sinais particulares: ">+ Sinais particulares</button>
+                <button type="button" class="chip" data-inserir="Tinha dentro: ">+ O que tinha dentro</button>
+              </div>
+            </div>
+
+            <div class="reporte__duas">
+              <div class="campo">
+                <label for="cor">Cor <span class="opcional">(opcional)</span></label>
+                <input id="cor" name="cor" maxlength="30" autocomplete="off" placeholder="Ex.: azul-marinho">
+              </div>
+              <div class="campo" id="campo-tamanho" hidden>
+                <label for="tamanho">Tamanho <span class="opcional">(opcional)</span></label>
+                <select id="tamanho" name="tamanho"></select>
+              </div>
+            </div>
+
+            <div class="reporte__duas">
+              <div class="campo">
+                <label for="data">Quando? <span class="obrigatorio">(obrigatório)</span></label>
+                <input id="data" name="data_ocorrencia" type="date" required aria-describedby="ajuda-data erro-data">
+                <p class="campo__ajuda" id="ajuda-data">O dia em que deste pela falta. Pode ser aproximado.</p>
+                <p class="campo__erro" id="erro-data" aria-live="polite" hidden></p>
+              </div>
+              <div class="campo">
+                <label for="local">Onde achas que o perdeste?</label>
+                <select id="local" name="local_id"><option value="">Não sei</option></select>
+              </div>
+            </div>
+          </section>
+
+          <!-- ---------- Passo 3: foto e revisão ---------- -->
+          <section class="passo" data-passo="3" aria-labelledby="t-passo-3" hidden>
+            <h2 class="passo__titulo" id="t-passo-3" tabindex="-1">Foto e confirmação</h2>
+            <div id="zona-foto"></div>
+            <!-- Cartões de aluno e documentos têm dados pessoais (de menores): nesses não pedimos foto -->
+            <p class="mensagem mensagem--info" id="sem-foto" hidden>Para cartões e documentos não pedimos foto, porque têm dados pessoais. Descreve-o por palavras, sem escrever números.</p>
+
+            <div class="reporte__resumo">
+              <h3 class="reporte__subtitulo">Confirma o teu pedido</h3>
+              <dl class="pares" id="resumo"></dl>
+            </div>
+          </section>
+
+          <!-- Sem aria-live: o aviso() da base já põe role="alert" na mensagem (senão era anunciada duas vezes) -->
+          <div id="aviso-envio"></div>
+
+          <!-- Barra de ações: fixa em baixo no telemóvel (classe da base comum) -->
+          <div class="barra-acoes" id="barra">
+            <button type="button" class="botao botao--texto barra-acoes__esquerda" id="voltar">Voltar</button>
+            <button type="submit" class="botao" id="avancar">Continuar</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Painel de dicas (coluna à direita no computador) -->
+      <aside class="reporte__dicas" aria-labelledby="t-dicas">
+        <h2 class="reporte__subtitulo" id="t-dicas">Como descrever bem</h2>
+        <ul class="lista-pontos" id="dicas">
+          <li>Diz a marca e a cor exata: «azul-marinho» ajuda mais do que «azul».</li>
+          <li>Conta o que o torna único: autocolantes, riscos, nome escrito, porta-chaves.</li>
+          <li>Não escrevas dados pessoais (números de cartão, palavras-passe).</li>
+        </ul>
+        <p class="reporte__privado">O teu pedido não aparece na galeria pública. Só tu e a secretaria o veem.</p>
+      </aside>
+    </div>
+
+    <!-- Ecrã de sucesso (substitui o formulário depois de enviar) -->
+    <section class="sucesso-reporte cartao" id="sucesso" hidden aria-labelledby="t-sucesso">
+      <div class="sucesso-reporte__icone" aria-hidden="true"></div>
+      <h1 class="sucesso-reporte__titulo" id="t-sucesso" tabindex="-1">Pedido registado</h1>
+      <p class="sucesso-reporte__texto">A secretaria vai cruzar o teu pedido com os objetos encontrados. Acompanha o estado em «Os meus pedidos»: quando houver correspondência, aparece lá o código para levantares o objeto.</p>
+      <div class="sucesso-reporte__etiqueta" id="sucesso-etiqueta"></div>
+      <div class="sucesso-reporte__acoes">
+        <a class="botao" id="ver-estado" href="/conta.html">Ver estado do pedido</a>
+        <a class="botao botao--secundario" href="/">Ver os achados</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape" id="rodape"></footer>
+
+  <script src="/vendor/lucide/lucide.min.js"></script>
+  <script src="/js/comum.js"></script>
+  <script>
+    desenharTopo('reportar');
+    if (typeof desenharRodape === 'function') desenharRodape();
+
+    // Só alunos com sessão podem reportar (o servidor também verifica)
+    if (!Sessao.obter()) location.replace('/entrar.html?voltar=' + encodeURIComponent('/reportar.html' + location.search));
+
+    // Tamanhos standard usados em Portugal
+    const TAMANHOS = {
+      Roupa: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '34', '36', '38', '40', '42', '44', '46', '48', 'Único'],
+      'Calçado': ['35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46']
+    };
+    const MIN_DESCRICAO = 10;
+
+    const $ = id => document.getElementById(id);
+    const form = $('form');
+    let categorias = [], locais = [], passo = 1, campoFotoCtl = null, aEnviar = false;
+
+    // Data de hoje no fuso local (toISOString usaria UTC e podia dar o dia anterior)
+    function hojeISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    $('data').value = hojeISO();
+    $('data').max = hojeISO();
+
+    // Pré-preenchimento vindo da pesquisa sem resultados (?q=casaco verde) ou de um atalho (?categoria=2)
+    const params = new URLSearchParams(location.search);
+    if (params.get('q')) {
+      $('descricao').value = params.get('q').slice(0, 1000);
+      $('contador-descricao').textContent = `${$('descricao').value.length} / 1000`;
+    }
+
+    // ---------- Rascunho (só quando a sessão expira a meio) ----------
+    // Fica no sessionStorage deste separador e é apagado assim que o pedido é enviado.
+    const CHAVE_RASCUNHO = 'reportar-rascunho';
+    function guardarRascunho() {
+      try {
+        sessionStorage.setItem(CHAVE_RASCUNHO, JSON.stringify({
+          categoria: categoriaEscolhida()?.id, descricao: $('descricao').value, cor: $('cor').value,
+          tamanho: $('tamanho').value, data: $('data').value, local: $('local').value
+        }));
+      } catch {}
+    }
+    function lerRascunho() {
+      try { return JSON.parse(sessionStorage.getItem(CHAVE_RASCUNHO) || 'null'); } catch { return null; }
+    }
+    function apagarRascunho() { try { sessionStorage.removeItem(CHAVE_RASCUNHO); } catch {} }
+    const rascunho = params.get('rascunho') ? lerRascunho() : null;
+    if (rascunho) {
+      $('descricao').value = String(rascunho.descricao || '').slice(0, 1000);
+      $('contador-descricao').textContent = `${$('descricao').value.length} / 1000`;
+      $('cor').value = String(rascunho.cor || '').slice(0, 30);
+      if (rascunho.data && rascunho.data <= hojeISO()) $('data').value = rascunho.data;
+    }
+
+    // ---------- Carregar categorias e locais ----------
+    async function carregar() {
+      try {
+        [categorias, locais] = await Promise.all([api('/categorias'), api('/locais')]);
+      } catch (erro) {
+        estadoErro($('mosaico'), 'Não foi possível carregar as categorias.', { texto: 'Tentar outra vez', aoClicar: carregar });
+        return;
+      }
+      // "Outros" fica sempre no fim do mosaico
+      categorias.sort((a, b) => (a.nome === 'Outros') - (b.nome === 'Outros') || a.nome.localeCompare(b.nome, 'pt'));
+      $('mosaico').innerHTML = categorias.map(c => `
+        <label>
+          <input type="radio" class="sr-only" name="categoria_id" value="${Number(c.id)}">
+          ${icone(c.icone)}
+          <span>${seguro(c.nome)}</span>
+        </label>`).join('');
+      locais.forEach(l => $('local').add(new Option(l.nome, l.id)));
+      const pre = categorias.find(c => String(c.id) === String(rascunho?.categoria ?? params.get('categoria')));
+      if (pre) form.querySelector(`input[name="categoria_id"][value="${Number(pre.id)}"]`).checked = true;
+      if (rascunho?.local && locais.some(l => String(l.id) === String(rascunho.local))) $('local').value = String(rascunho.local);
+      limparErro('categoria');   // o aviso «espera que as categorias apareçam» deixa de fazer sentido
+      atualizarTamanho();
+      if (rascunho?.tamanho && [...$('tamanho').options].some(o => o.value === rascunho.tamanho)) $('tamanho').value = rascunho.tamanho;
+      desenharIcones();
+    }
+
+    function categoriaEscolhida() {
+      const r = form.querySelector('input[name="categoria_id"]:checked');
+      return r ? categorias.find(c => String(c.id) === r.value) : null;
+    }
+
+    // O campo "Tamanho" só aparece quando a categoria tem tamanhos (Roupa, Calçado)
+    function atualizarTamanho() {
+      const cat = categoriaEscolhida();
+      const mostrar = !!(cat && cat.tem_tamanho);
+      $('campo-tamanho').hidden = !mostrar;
+      const anterior = $('tamanho').value;
+      $('tamanho').innerHTML = '<option value="">Não sei</option>';
+      (TAMANHOS[cat?.nome] || []).forEach(t => $('tamanho').add(new Option(t, t)));
+      if ([...$('tamanho').options].some(o => o.value === anterior)) $('tamanho').value = anterior;
+    }
+
+    $('mosaico').addEventListener('change', () => { atualizarTamanho(); limparErro('categoria'); });
+    // Escolher uma categoria com duplo clique (ou Enter) avança logo
+    $('mosaico').addEventListener('dblclick', e => { if (e.target.closest('#mosaico > label')) avancar(); });
+    $('mosaico').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.name === 'categoria_id') { e.preventDefault(); e.target.checked = true; atualizarTamanho(); avancar(); }
+    });
+
+    // ---------- Validação em linha ----------
+    function mostrarErro(campo, texto) {
+      const el = $('erro-' + campo);
+      el.textContent = texto; el.hidden = false;
+      const input = campo === 'categoria' ? null : $(campo);
+      if (input) input.setAttribute('aria-invalid', 'true');
+      if (campo === 'categoria') $('mosaico').classList.add('mosaico--erro');
+    }
+    function limparErro(campo) {
+      const el = $('erro-' + campo);
+      el.textContent = ''; el.hidden = true;
+      const input = campo === 'categoria' ? null : $(campo);
+      if (input) input.removeAttribute('aria-invalid');
+      if (campo === 'categoria') $('mosaico').classList.remove('mosaico--erro');
+    }
+
+    // Devolve o primeiro elemento inválido do passo (ou null se estiver tudo bem)
+    function validarPasso(n) {
+      if (n === 1) {
+        if (!categoriaEscolhida()) {
+          // Sem rádios no mosaico = as categorias ainda estão a carregar (ou falharam):
+          // devolvemos o próprio mosaico, para nunca deixar passar o passo 1 sem categoria
+          const primeiro = form.querySelector('input[name="categoria_id"]');
+          mostrarErro('categoria', primeiro
+            ? 'Escolhe uma categoria. Se não encontrares a certa, escolhe «Outros».'
+            : 'Espera que as categorias apareçam e escolhe uma.');
+          return primeiro || $('mosaico');
+        }
+        limparErro('categoria');
+      }
+      if (n === 2) {
+        let primeiro = null;
+        const desc = $('descricao').value.trim();
+        if (desc.length < MIN_DESCRICAO) {
+          mostrarErro('descricao', desc ? `Escreve mais um pouco: faltam ${MIN_DESCRICAO - desc.length} caracteres.` : 'Descreve o objeto para a secretaria o poder reconhecer.');
+          primeiro = $('descricao');
+        } else limparErro('descricao');
+        const data = $('data').value;
+        if (!data) { mostrarErro('data', 'Indica o dia (pode ser aproximado).'); primeiro ||= $('data'); }
+        else if (data > hojeISO()) { mostrarErro('data', 'A data não pode ser no futuro.'); primeiro ||= $('data'); }
+        else limparErro('data');
+        return primeiro;
+      }
+      return null;
+    }
+
+    // Enquanto escreve: o contador atualiza e o erro desaparece assim que o texto fica válido
+    $('descricao').addEventListener('input', () => {
+      const n = $('descricao').value.length;
+      $('contador-descricao').textContent = `${n} / 1000`;
+      if (!$('erro-descricao').hidden && $('descricao').value.trim().length >= MIN_DESCRICAO) limparErro('descricao');
+    });
+    $('descricao').addEventListener('blur', () => {
+      const t = $('descricao').value.trim();
+      if (t && t.length < MIN_DESCRICAO) validarPasso(2);
+    });
+    $('data').addEventListener('change', () => { if (!$('erro-data').hidden) validarPasso(2); });
+
+    // Chips de ajuda: acrescentam o início de uma frase e põem o cursor no fim
+    document.querySelectorAll('[data-inserir]').forEach(b => b.addEventListener('click', () => {
+      const t = $('descricao');
+      const atual = t.value.replace(/\s+$/, '');
+      t.value = (atual ? atual + (/[.!?]$/.test(atual) ? ' ' : '. ') : '') + b.dataset.inserir;
+      t.dispatchEvent(new Event('input'));
+      t.focus();
+      t.setSelectionRange(t.value.length, t.value.length);
+    }));
+
+    // ---------- Navegação entre passos ----------
+    // Cada passo fica no histórico: o botão "voltar" do telemóvel volta ao passo anterior
+    function mostrarPasso(n, { focar = true } = {}) {
+      passo = n;
+      $('reporte').dataset.passo = n;   // no telemóvel, o texto de introdução só aparece no passo 1
+      document.querySelectorAll('.passo').forEach(s => { s.hidden = Number(s.dataset.passo) !== n; });
+      $('passos').innerHTML = passosIndicador(['O quê', 'Descrição', 'Foto e confirmação'], n - 1);
+      $('voltar').textContent = n === 1 ? 'Cancelar' : 'Voltar';
+      $('avancar').textContent = n === 3 ? 'Enviar pedido' : 'Continuar';
+      if (n === 3) prepararPasso3();
+      $('aviso-envio').innerHTML = '';
+      if (focar) {
+        $('t-passo-' + n).focus({ preventScroll: true });
+        window.scrollTo({ top: 0, behavior: 'instant' in document.documentElement.style ? 'instant' : 'auto' });
+      }
+    }
+
+    function avancar() {
+      const invalido = validarPasso(passo);
+      if (invalido) { invalido.focus(); return; }
+      if (passo < 3) {
+        history.pushState({ passo: passo + 1 }, '', '#passo-' + (passo + 1));
+        mostrarPasso(passo + 1);
+      } else enviar();
+    }
+
+    form.addEventListener('submit', e => { e.preventDefault(); if (!aEnviar) avancar(); });
+    $('voltar').addEventListener('click', () => {
+      if (passo === 1) {
+        // Volta à página de onde veio, exceto se for o "Entrar" (ou esta mesma página): aí vai para o início
+        let destino = '/';
+        try {
+          const ref = new URL(document.referrer);
+          if (ref.origin === location.origin && !['/entrar.html', '/reportar.html', '/publicar.html'].includes(ref.pathname)) destino = ref.pathname + ref.search;
+        } catch {}
+        location.href = destino;
+        return;
+      }
+      history.back();
+    });
+    window.addEventListener('popstate', e => {
+      // Depois de enviar, "voltar" não reabre o formulário: leva aos pedidos
+      if (!$('sucesso').hidden) { location.replace('/conta.html'); return; }
+      // Só tratamos as entradas dos passos. Uma navegação para um fragmento
+      // (ex.: a ligação "Saltar para o conteúdo") chega sem state e não pode
+      // deitar fora o progresso do formulário.
+      if (!e.state || !e.state.passo) return;
+      const alvo = e.state.passo;
+      // Não deixa saltar para a frente sem validar (ex.: botão "avançar" do browser)
+      for (let p = 1; p < alvo; p++) if (validarPasso(p)) { mostrarPasso(p); return; }
+      mostrarPasso(alvo);
+    });
+
+    // ---------- Passo 3: foto + resumo ----------
+    function prepararPasso3() {
+      if (!campoFotoCtl) {
+        $('zona-foto').innerHTML = campoFoto({ obrigatoria: false, nome: 'imagem', ajuda: 'Se tiveres uma foto do objeto, ajuda a secretaria a reconhecê-lo. JPG, PNG ou WebP.' });
+        campoFotoCtl = ligarCampoFoto($('zona-foto'));
+        desenharIcones();
+      }
+      const cat = categoriaEscolhida();
+      // Categoria sensível (cartão de aluno, documentos): esconde a foto e explica porquê
+      const sensivel = !!(cat && cat.sensivel);
+      $('zona-foto').hidden = sensivel;
+      $('sem-foto').hidden = !sensivel;
+      const local = locais.find(l => String(l.id) === $('local').value);
+      const linhas = [
+        ['Categoria', cat ? cat.nome : '—', 1],
+        ['Descrição', $('descricao').value.trim(), 2],
+        ['Cor', $('cor').value.trim() || 'Não indicada', 2],
+        ...(cat && cat.tem_tamanho ? [['Tamanho', $('tamanho').value || 'Não indicado', 2]] : []),
+        ['Quando', $('data').value ? new Date($('data').value + 'T00:00:00').toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' }) : '—', 2],
+        ['Onde', local ? local.nome : 'Não sei', 2]
+      ];
+      $('resumo').innerHTML = linhas.map(([rotulo, valor, p]) => `
+        <div class="pares__linha">
+          <dt>${rotulo}</dt>
+          <dd>${seguro(valor)}</dd>
+          <dd class="pares__acao"><button type="button" class="botao botao--texto botao--compacto" data-ir="${p}">Alterar<span class="sr-only"> ${rotulo.toLowerCase()}</span></button></dd>
+        </div>`).join('');
+    }
+    $('resumo').addEventListener('click', e => {
+      const b = e.target.closest('[data-ir]');
+      if (!b) return;
+      const alvo = Number(b.dataset.ir);
+      history.go(alvo - passo);   // recua no histórico até ao passo pedido
+    });
+
+    // ---------- Enviar ----------
+    async function enviar() {
+      aEnviar = true;
+      const botao = $('avancar');
+      botao.disabled = true; botao.textContent = 'A enviar…';
+      $('aviso-envio').innerHTML = '';
+      const cat = categoriaEscolhida();
+      // Rede de segurança: sem categoria não se envia (volta ao passo 1, onde o erro aparece)
+      if (!cat) {
+        aEnviar = false; botao.disabled = false; botao.textContent = 'Enviar pedido';
+        history.go(1 - passo);
+        return;
+      }
+      try {
+        const dados = new FormData();
+        dados.append('categoria_id', cat.id);
+        dados.append('descricao', $('descricao').value.trim());
+        if ($('cor').value.trim()) dados.append('cor', $('cor').value.trim());
+        if (!$('campo-tamanho').hidden && $('tamanho').value) dados.append('tamanho', $('tamanho').value);
+        if ($('local').value) dados.append('local_id', $('local').value);
+        dados.append('data_ocorrencia', $('data').value);
+        // A foto é comprimida no telemóvel (lado maior ≤1600px, sem EXIF/GPS) antes de subir
+        const foto = campoFotoCtl && !cat.sensivel ? await campoFotoCtl.obterFicheiro() : null;
+        if (foto) dados.append('imagem', foto, 'foto' + (foto.type === 'image/png' ? '.png' : foto.type === 'image/webp' ? '.webp' : '.jpg'));
+
+        const { id } = await api('/itens/perdidos', { method: 'POST', body: dados });
+        await mostrarSucesso(id);
+      } catch (erro) {
+        if (erro.estado === 401) {
+          // Sessão expirada: guarda o que escreveu e oferece entrar outra vez sem perder nada
+          guardarRascunho();
+          const msg = aviso($('aviso-envio'), 'erro', 'A tua sessão terminou. Entra outra vez: o que escreveste fica guardado (a foto não).');
+          msg.querySelector('span').insertAdjacentHTML('beforeend',
+            ` <a href="/entrar.html?voltar=${encodeURIComponent('/reportar.html?rascunho=1')}">Entrar outra vez</a>`);
+        } else {
+          // Só mostramos mensagens da API (trazem .estado); um erro interno do JS fica com uma mensagem genérica
+          aviso($('aviso-envio'), 'erro', erro.estado !== undefined && erro.message ? erro.message : 'Não foi possível enviar o pedido. Tenta de novo.');
+        }
+        // No telemóvel o aviso pode ficar fora do ecrã (por cima da barra fixa): traz-o para a vista
+        $('aviso-envio').scrollIntoView({ block: 'center' });
+        botao.disabled = false; botao.textContent = 'Enviar pedido';
+        aEnviar = false;
+      }
+    }
+
+    async function mostrarSucesso(id) {
+      // Vamos buscar o pedido acabado de criar para desenhar a etiqueta com os dados reais
+      let item = null;
+      try { item = await api('/itens/' + id); } catch { item = { id, titulo: categoriaEscolhida()?.nome || 'Pedido', data_ocorrencia: $('data').value, criado_em: new Date().toISOString() }; }
+      apagarRascunho();
+      $('sucesso').querySelector('.sucesso-reporte__icone').innerHTML = icone('check');
+      $('reporte').hidden = true;
+      $('sucesso').hidden = false;
+      $('sucesso-etiqueta').innerHTML = etiquetaAchado(item, { grande: true });
+      $('barra').hidden = true;
+      $('ver-estado').href = '/conta.html#pedido-' + id;
+      // Substitui a entrada atual; as entradas #passo-N anteriores continuam no histórico,
+      // mas o popstate vê o ecrã de sucesso e leva a "Os meus pedidos" (não reabre o formulário)
+      history.replaceState({ enviado: true }, '', '/reportar.html');
+      window.scrollTo(0, 0);
+      $('t-sucesso').focus({ preventScroll: true });
+      desenharIcones();
+    }
+
+    // Arranque: começa sempre no passo 1 (um #passo-3 antigo no endereço não deve saltar a validação)
+    history.replaceState({ passo: 1 }, '', location.pathname + location.search);
+    mostrarPasso(1, { focar: false });
+    if (Sessao.obter()) carregar();   // sem sessão a página já está a ser redirecionada
+  </script>
+</body>
+</html>

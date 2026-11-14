@@ -3,96 +3,528 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Secretaria — Achados & Perdidos</title>
+  <title>Secretaria — Reencontrar</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon-32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/css/estilo.css">
+  <link rel="stylesheet" href="/css/paginas/admin.css">
 </head>
 <body>
   <header class="topo" id="topo"></header>
-  <main class="contentor pagina">
-    <h1>Painel da Secretaria</h1>
-    <p class="subtitulo">Valida os pedidos de devolução e confirma as entregas.</p>
 
-    <div class="numeros" style="margin-top:0;grid-template-columns:repeat(4,1fr)">
-      <div class="numero"><span class="bola" style="background:#fff4dc;color:#a46400"><i data-lucide="hourglass"></i></span><div><strong id="n-pendentes">–</strong><span>pedidos pendentes</span></div></div>
-      <div class="numero"><span class="bola" style="background:var(--coral-claro);color:var(--coral)"><i data-lucide="circle-help"></i></span><div><strong id="n-perdidos">–</strong><span>perdidos</span></div></div>
-      <div class="numero"><span class="bola" style="background:var(--verde-claro);color:var(--verde-escuro)"><i data-lucide="hand-heart"></i></span><div><strong id="n-encontrados">–</strong><span>encontrados</span></div></div>
-      <div class="numero"><span class="bola" style="background:#e6eef7;color:var(--azul-2)"><i data-lucide="party-popper"></i></span><div><strong id="n-devolvidos">–</strong><span>devolvidos</span></div></div>
-    </div>
-
-    <div class="grelha-painel">
-      <section class="painel">
-        <h2 style="margin:0 0 12px;font-size:18px">Pedidos "Isto é meu!"</h2>
-        <table class="tabela">
-          <thead><tr><th>Objeto</th><th>Aluno</th><th>Prova</th><th>Estado</th><th></th></tr></thead>
-          <tbody id="pedidos"></tbody>
-        </table>
-      </section>
-
-      <div style="display:grid;gap:20px;align-content:start">
-        <section class="painel">
-          <h2 style="margin:0 0 4px;font-size:18px">Confirmar entrega</h2>
-          <p class="subtitulo" style="margin:0 0 12px;font-size:14px">Escreve o código do aluno ou lê o QR Code.</p>
-          <form id="form-entrega" style="display:flex;gap:8px">
-            <input id="codigo" placeholder="Ex.: K7Q2MZ" maxlength="40" style="text-transform:uppercase;letter-spacing:.1em;font-weight:700">
-            <button class="botao" type="submit">OK</button>
-          </form>
-          <div id="aviso-entrega" style="margin-top:10px"></div>
-        </section>
-        <section class="painel">
-          <h2 style="margin:0 0 14px;font-size:18px">Onde se perde mais</h2>
-          <div class="barras" id="locais"></div>
-        </section>
+  <main class="contentor pagina adm" id="conteudo">
+    <div class="adm-cabecalho">
+      <div>
+        <h1>Secretaria</h1>
+        <p class="adm-lead">Regista o que aparece, liga-o ao pedido certo e entrega com o código.</p>
+      </div>
+      <div class="adm-cabecalho__acoes">
+        <a class="botao" href="/admin-registar.html"><i data-lucide="camera"></i> Registar encontrado</a>
+        <a class="botao botao--secundario" href="/admin-corresponder.html"><i data-lucide="git-compare"></i> Corresponder</a>
       </div>
     </div>
+
+    <div class="adm-grelha">
+      <!-- Entrega: o gesto principal ao balcão (no telemóvel vem antes dos indicadores).
+           O aluno mostra o código (6 letras/números) ou o QR, que um leitor escreve como VALDORIO-AP:XXXXXX -->
+      <section class="cartao adm-entrega adm-entrega--principal" aria-labelledby="titulo-entrega">
+        <h2 id="titulo-entrega">Entregar com código</h2>
+        <form id="form-entrega" novalidate>
+          <label for="codigo" class="adm-rotulo">Código do aluno ou leitura do QR</label>
+          <div class="adm-entrega__linha">
+            <input class="entrada" id="codigo" name="codigo" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                   maxlength="40" placeholder="K7M2QX" aria-describedby="ajuda-codigo erro-codigo">
+            <button class="botao" type="submit">Entregar</button>
+          </div>
+          <p class="campo__ajuda" id="ajuda-codigo">Escreve as 6 letras/números ou lê o QR com o leitor.</p>
+          <p class="campo__erro" id="erro-codigo" hidden></p>
+        </form>
+        <div id="aviso-entrega" aria-live="polite"></div>
+      </section>
+
+      <!-- Indicadores: só números agregados (GET /api/estatisticas) -->
+      <section class="adm-indicadores" aria-label="Indicadores">
+        <div class="adm-indicador"><strong id="n-perdidos">–</strong><span>perdidos pendentes</span></div>
+        <div class="adm-indicador"><strong id="n-encontrados">–</strong><span>encontrados por levantar</span></div>
+        <div class="adm-indicador"><strong id="n-pendentes">–</strong><span>«Isto é meu!» por decidir</span></div>
+        <div class="adm-indicador"><strong id="n-entregues">–</strong><span>entregues nos últimos 30 dias</span></div>
+      </section>
+
+      <!-- Separadores das filas (setas do teclado mudam de fila) -->
+      <div class="adm-filas" role="tablist" aria-label="Filas de trabalho" id="filas">
+        <button role="tab" id="tab-perdidos" aria-controls="painel" aria-selected="true" data-fila="perdidos">
+          <i data-lucide="search"></i><span>Perdidos pendentes</span><b class="adm-contador" id="c-perdidos">–</b>
+        </button>
+        <button role="tab" id="tab-encontrados" aria-controls="painel" aria-selected="false" tabindex="-1" data-fila="encontrados">
+          <i data-lucide="package"></i><span>Encontrados por levantar</span><b class="adm-contador" id="c-encontrados">–</b>
+        </button>
+        <button role="tab" id="tab-reclamacoes" aria-controls="painel" aria-selected="false" tabindex="-1" data-fila="reclamacoes">
+          <i data-lucide="hand"></i><span>«Isto é meu!»</span><b class="adm-contador" id="c-reclamacoes">–</b>
+        </button>
+        <button role="tab" id="tab-correspondencias" aria-controls="painel" aria-selected="false" tabindex="-1" data-fila="correspondencias">
+          <i data-lucide="link"></i><span>Prontos a levantar</span><b class="adm-contador" id="c-correspondencias">–</b>
+        </button>
+      </div>
+
+      <section class="cartao adm-painel" role="tabpanel" id="painel" aria-labelledby="tab-perdidos" tabindex="0">
+        <div id="conteudo-fila"></div>
+      </section>
+    </div>
   </main>
+
+  <!-- Diálogo de confirmação (nativo: prende o foco e fecha com Esc) -->
+  <dialog class="adm-dialogo" id="dialogo" aria-labelledby="dialogo-titulo" aria-describedby="dialogo-texto">
+    <form method="dialog">
+      <h2 id="dialogo-titulo"></h2>
+      <div id="dialogo-texto"></div>
+      <div class="adm-dialogo__acoes">
+        <button class="botao botao--texto" value="cancelar" type="submit">Cancelar</button>
+        <button class="botao" value="confirmar" type="submit" id="dialogo-ok">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="adm-toast" id="toast" role="status" aria-live="polite"></div>
+  <footer id="rodape"></footer>
 
   <script src="/vendor/lucide/lucide.min.js"></script>
   <script src="/js/comum.js"></script>
   <script>
+    // ---------- Acesso: só staff (o servidor também recusa com 401/403) ----------
+    if (!Sessao.obter()) location.replace('/entrar.html?voltar=' + encodeURIComponent(location.pathname + location.search));
+    else if (!Sessao.ehStaff()) location.replace('/');
     desenharTopo('admin');
-    if (!Sessao.ehStaff()) location.href = '/';
+    if (typeof desenharRodape === 'function') desenharRodape();
+
+    const $ = id => document.getElementById(id);
+    const pintarIcones = () => desenharIcones();
+    const codigoRC = codigoAchado;   // RC- + id com 4 dígitos (base comum)
+    const dia = v => v ? dataPT(String(v).slice(0, 10)) : '—';
+
+    // ---------- Diálogo de confirmação reutilizável ----------
+    // Devolve uma Promise<boolean>; o foco volta ao botão que o abriu.
+    function confirmar({ titulo, texto, acao = 'Confirmar', perigo = false }) {
+      const dialogo = $('dialogo');
+      const origem = document.activeElement;
+      $('dialogo-titulo').textContent = titulo;
+      $('dialogo-texto').innerHTML = texto;           // quem chama já passou os dados por seguro()
+      $('dialogo-ok').textContent = acao;
+      $('dialogo-ok').classList.toggle('botao--perigo', perigo);
+      dialogo.returnValue = '';
+      dialogo.showModal();
+      // Resolve no primeiro sinal que chegar: botão do formulário, Esc ou o evento close
+      // (o close chega numa tarefa à parte e, com a página em segundo plano, pode atrasar-se).
+      const form = dialogo.querySelector('form');
+      return new Promise(resolver => {
+        let feito = false;
+        const fim = valor => {
+          if (feito) return;
+          feito = true;
+          form.removeEventListener('submit', aoSubmeter);
+          dialogo.removeEventListener('cancel', aoCancelar);
+          dialogo.removeEventListener('close', aoFechar);
+          if (dialogo.open) dialogo.close();
+          origem?.focus?.();
+          resolver(valor);
+        };
+        const aoSubmeter = e => fim(e.submitter?.value === 'confirmar');
+        const aoCancelar = () => fim(false);
+        const aoFechar = () => fim(dialogo.returnValue === 'confirmar');
+        form.addEventListener('submit', aoSubmeter);
+        dialogo.addEventListener('cancel', aoCancelar);
+        dialogo.addEventListener('close', aoFechar);
+      });
+    }
+
+    let temporizadorToast;
+    function toast(texto) {
+      $('toast').textContent = texto;
+      $('toast').classList.add('adm-toast--visivel');
+      clearTimeout(temporizadorToast);
+      temporizadorToast = setTimeout(() => $('toast').classList.remove('adm-toast--visivel'), 4000);
+    }
+
+    // ---------- Dados ----------
+    // Cada fila carrega à parte: se uma falhar, as outras continuam a aparecer.
+    const dados = { perdidos: null, naoEncontrados: null, encontrados: null, reclamacoes: null, correspondencias: null };
+    const erros = {};
+    let filaAtual = 'perdidos';
+    let subPerdidos = 'pendente';                  // 'pendente' | 'nao_encontrado'
+
+    async function carregar(chave, caminho) {
+      try { dados[chave] = await api(caminho); delete erros[chave]; }
+      catch (erro) { dados[chave] = null; erros[chave] = erro.message; }
+    }
+
+    async function carregarTudo() {
+      await Promise.all([
+        carregarEstatisticas(),
+        carregar('perdidos', '/itens/admin?tipo=perdido&estado=pendente'),
+        carregar('naoEncontrados', '/itens/admin?tipo=perdido&estado=nao_encontrado'),
+        carregar('encontrados', '/itens/admin?tipo=encontrado&estado=por_levantar'),
+        carregar('reclamacoes', '/reclamacoes'),
+        carregar('correspondencias', '/correspondencias?estado=confirmada')
+      ]);
+      atualizarContadores();
+      desenharFila();
+    }
 
     async function carregarEstatisticas() {
-      const e = await api('/estatisticas');
-      for (const k of ['pendentes', 'perdidos', 'encontrados', 'devolvidos']) document.getElementById('n-' + k).textContent = e[k] ?? 0;
-      const max = Math.max(...e.porLocal.map(l => l.total), 1);
-      document.getElementById('locais').innerHTML = e.porLocal.map(l => `
-        <div><span>${seguro(l.nome)} · ${l.total}</span><span class="trilho"><i style="width:${l.total / max * 100}%"></i></span></div>`).join('');
-    }
-
-    async function carregarPedidos() {
-      const pedidos = await api('/reclamacoes');
-      document.getElementById('pedidos').innerHTML = pedidos.map(p => `
-        <tr>
-          <td><a href="/item.html?id=${p.item_id}"><strong>${seguro(p.titulo)}</strong></a></td>
-          <td>${seguro(p.aluno)}<br><small style="color:var(--texto-2)">${seguro(p.turma || '')}</small></td>
-          <td style="max-width:240px;color:var(--texto-2)">${seguro(p.mensagem)}</td>
-          <td><span class="estado ${p.estado}">${p.estado}</span>${p.codigo_devolucao ? `<br><span class="codigo" style="font-size:11px;display:inline-block;margin-top:6px">${p.codigo_devolucao}</span>` : ''}</td>
-          <td style="white-space:nowrap">${p.estado === 'pendente' ? `
-            <button class="botao pequeno" onclick="decidir(${p.id}, 'aprovada')">${icone('check')} Aprovar</button>
-            <button class="botao pequeno perigo" onclick="decidir(${p.id}, 'rejeitada')">${icone('x')}</button>` : ''}</td>
-        </tr>`).join('') || '<tr><td colspan="5">Sem pedidos.</td></tr>';
-      desenharIcones();
-    }
-
-    async function decidir(id, decisao) {
-      await api('/reclamacoes/' + id, { method: 'PATCH', body: JSON.stringify({ decisao }) });
-      carregarPedidos(); carregarEstatisticas();
-    }
-
-    document.getElementById('form-entrega').addEventListener('submit', async e => {
-      e.preventDefault();
-      const aviso = document.getElementById('aviso-entrega');
       try {
-        await api('/reclamacoes/entregar', { method: 'POST', body: JSON.stringify({ codigo: document.getElementById('codigo').value }) });
-        aviso.innerHTML = '<div class="mensagem sucesso">Entrega confirmada! O objeto foi marcado como devolvido.</div>';
-        carregarPedidos(); carregarEstatisticas();
-      } catch (erro) {
-        aviso.innerHTML = `<div class="mensagem erro">${seguro(erro.message)}</div>`;
+        const e = await api('/estatisticas');
+        $('n-perdidos').textContent = e.perdidos ?? 0;
+        $('n-encontrados').textContent = e.encontrados ?? 0;
+        $('n-pendentes').textContent = e.pendentes ?? 0;
+        $('n-entregues').textContent = e.entregues_30d ?? 0;
+      } catch { /* os indicadores ficam com "–"; as filas mostram o erro */ }
+    }
+
+    const reclamacoesPendentes = () => (dados.reclamacoes || []).filter(r => r.estado === 'pendente');
+    const reclamacoesAprovadas = () => (dados.reclamacoes || []).filter(r => r.estado === 'aprovada');
+
+    function atualizarContadores() {
+      const n = (lista) => lista ? lista.length : '!';
+      $('c-perdidos').textContent = n(dados.perdidos);
+      $('c-encontrados').textContent = n(dados.encontrados);
+      $('c-reclamacoes').textContent = dados.reclamacoes ? reclamacoesPendentes().length : '!';
+      $('c-correspondencias').textContent = dados.correspondencias
+        ? dados.correspondencias.length + reclamacoesAprovadas().length : '!';
+    }
+
+    // A API de correspondências devolve os dois itens resumidos; aceita objeto aninhado ou campos soltos.
+    function ladoCorr(c, lado) {
+      const o = c[lado] || {};
+      return {
+        ...o,
+        id: o.id ?? c[lado + '_id'],
+        titulo: o.titulo ?? c[lado + '_titulo'],
+        imagem_url: o.imagem_url ?? c[lado + '_imagem_url'],
+        icone: o.icone ?? c[lado + '_icone'],
+        autor: o.autor ?? c.aluno ?? c.autor,
+        turma: o.turma ?? c.turma
+      };
+    }
+
+    // ---------- Peças de HTML ----------
+    function miniatura(item) {
+      return `<span class="adm-mini">${item.imagem_url
+        ? `<img src="${seguro(item.imagem_url)}" alt="" loading="lazy">`
+        : icone(item.icone || 'package')}</span>`;
+    }
+
+    // Etiqueta de achado da base comum (código RC- + data); id e data vêm da API
+    const etiqueta = (id, data) => `<p class="adm-linha__etiqueta">${etiquetaAchado({ id: Number(id), data_ocorrencia: data })}</p>`;
+
+    function vazio(titulo, texto) {
+      return `<div class="adm-vazio">${icone('circle-check')}<p><strong>${titulo}</strong><br>${texto}</p></div>`;
+    }
+
+    function falhou(chave) {
+      return `<div class="mensagem mensagem--erro" role="alert">${seguro(erros[chave] || 'Não foi possível carregar.')}
+        <button class="botao botao--texto botao--compacto" type="button" data-acao="recarregar">Tentar de novo</button></div>`;
+    }
+
+    function linhaPerdido(i) {
+      const n = Number(i.n_sugestoes) || 0;
+      const pendente = i.estado === 'pendente';
+      return `
+        <li class="adm-linha">
+          ${miniatura(i)}
+          <div class="adm-linha__corpo">
+            <p class="adm-linha__titulo">${seguro(i.titulo)}</p>
+            <p class="adm-linha__meta">${seguro(i.autor || 'Aluno')}${i.turma ? ' · ' + seguro(i.turma) : ''} · ${seguro(i.categoria || '')}${i.local ? ' · ' + seguro(i.local) : ''}</p>
+            ${etiqueta(i.id, i.data_ocorrencia)}
+            ${pendente ? `<p class="adm-linha__meta">${n
+              ? `<span class="adm-selo">${n} ${n === 1 ? 'sugestão' : 'sugestões'}</span>`
+              : '<span class="adm-selo adm-selo--neutro">Sem sugestões</span>'}</p>` : ''}
+          </div>
+          <div class="adm-linha__acoes">
+            <a class="botao botao--compacto" href="/admin-corresponder.html?item=${i.id}">${pendente ? 'Comparar' : 'Abrir'}</a>
+            ${pendente
+              ? `<button class="botao botao--texto botao--compacto" type="button" data-acao="nao-encontrado" data-id="${i.id}" data-titulo="${seguro(i.titulo)}">Não encontrado</button>`
+              : `<button class="botao botao--secundario botao--compacto" type="button" data-acao="reabrir" data-id="${i.id}">Reabrir</button>
+                 <button class="botao botao--texto botao--compacto" type="button" data-acao="arquivar" data-id="${i.id}" data-titulo="${seguro(i.titulo)}">Arquivar</button>`}
+          </div>
+        </li>`;
+    }
+
+    function linhaEncontrado(i) {
+      const n = Number(i.n_sugestoes) || 0;
+      // Reservado = já tem correspondência confirmada ou um "Isto é meu!" aprovado (não se arquiva nem se volta a ligar)
+      const reservado = i.livre === false || !!i.correspondencia_ativa;
+      return `
+        <li class="adm-linha">
+          ${miniatura(i)}
+          <div class="adm-linha__corpo">
+            <p class="adm-linha__titulo">${seguro(i.titulo)}</p>
+            <p class="adm-linha__meta">${seguro(i.categoria || '')} · ${seguro(i.local || 'Local desconhecido')}</p>
+            ${etiqueta(i.id, i.data_ocorrencia)}
+            <p class="adm-linha__meta">${reservado
+              ? '<span class="adm-selo adm-selo--neutro">Reservado para levantar</span>'
+              : n
+                ? `<span class="adm-selo">${n} ${n === 1 ? 'pedido parecido' : 'pedidos parecidos'}</span>`
+                : '<span class="adm-selo adm-selo--neutro">Sem pedidos parecidos</span>'}</p>
+          </div>
+          <div class="adm-linha__acoes">
+            <a class="botao ${reservado ? 'botao--secundario' : ''} botao--compacto" href="/admin-corresponder.html?item=${i.id}">${reservado ? 'Ver' : 'Procurar dono'}</a>
+            ${reservado ? '' : `<button class="botao botao--texto botao--compacto" type="button" data-acao="arquivar" data-id="${i.id}" data-titulo="${seguro(i.titulo)}">Arquivar</button>`}
+          </div>
+        </li>`;
+    }
+
+    function linhaReclamacao(r) {
+      return `
+        <li class="adm-linha">
+          <span class="adm-mini">${r.imagem_url ? `<img src="${seguro(r.imagem_url)}" alt="" loading="lazy">` : icone(r.icone || 'package')}</span>
+          <div class="adm-linha__corpo">
+            <p class="adm-linha__titulo"><a href="/item.html?id=${Number(r.item_id)}">${seguro(r.titulo)}</a></p>
+            <p class="adm-linha__meta">${seguro(r.aluno || 'Aluno')}${r.turma ? ' · ' + seguro(r.turma) : ''} · pedido a ${dia(r.criado_em)}</p>
+            ${etiqueta(r.item_id, r.data_ocorrencia)}
+            <blockquote class="adm-prova">${seguro(r.mensagem)}</blockquote>
+          </div>
+          <div class="adm-linha__acoes">
+            <button class="botao botao--compacto" type="button" data-acao="aprovar" data-id="${r.id}" data-titulo="${seguro(r.titulo)}" data-aluno="${seguro(r.aluno || 'o aluno')}">Aprovar</button>
+            <button class="botao botao--secundario botao--compacto" type="button" data-acao="rejeitar" data-id="${r.id}" data-titulo="${seguro(r.titulo)}" data-aluno="${seguro(r.aluno || 'o aluno')}">Rejeitar</button>
+          </div>
+        </li>`;
+    }
+
+    function linhaCorrespondencia(c) {
+      const p = ladoCorr(c, 'perdido'), e = ladoCorr(c, 'encontrado');
+      return `
+        <li class="adm-linha adm-linha--par">
+          ${miniatura(e)}
+          <div class="adm-linha__corpo">
+            <p class="adm-linha__titulo">${seguro(e.titulo)}</p>
+            ${etiqueta(e.id, e.data_ocorrencia)}
+            <p class="adm-linha__meta">para o pedido «${seguro(p.titulo)}» <span class="adm-codigo">${codigoRC(p.id)}</span>${p.autor ? ' · ' + seguro(p.autor) : ''}${p.turma ? ' · ' + seguro(p.turma) : ''}</p>
+            <p class="adm-linha__meta">Código de levantamento <span class="adm-codigo adm-codigo--forte">${seguro(c.codigo_devolucao || '—')}</span> · confirmada a ${dia(c.criado_em)}</p>
+          </div>
+          <div class="adm-linha__acoes">
+            <a class="botao botao--secundario botao--compacto" href="/admin-corresponder.html?item=${Number(p.id)}">Ver</a>
+            <button class="botao botao--texto botao--compacto" type="button" data-acao="anular" data-id="${c.id}" data-titulo="${seguro(e.titulo)}">Anular</button>
+          </div>
+        </li>`;
+    }
+
+    function linhaAprovada(r) {
+      return `
+        <li class="adm-linha">
+          <span class="adm-mini">${r.imagem_url ? `<img src="${seguro(r.imagem_url)}" alt="" loading="lazy">` : icone(r.icone || 'package')}</span>
+          <div class="adm-linha__corpo">
+            <p class="adm-linha__titulo">${seguro(r.titulo)}</p>
+            ${etiqueta(r.item_id, r.data_ocorrencia)}
+            <p class="adm-linha__meta">«Isto é meu!» aprovado · ${seguro(r.aluno || 'Aluno')}${r.turma ? ' · ' + seguro(r.turma) : ''}</p>
+            <p class="adm-linha__meta">Código de levantamento <span class="adm-codigo adm-codigo--forte">${seguro(r.codigo_devolucao || '—')}</span></p>
+          </div>
+        </li>`;
+    }
+
+    // ---------- Desenhar a fila ativa ----------
+    function desenharFila() {
+      const el = $('conteudo-fila');
+      let html = '';
+      if (filaAtual === 'perdidos') {
+        const lista = subPerdidos === 'pendente' ? dados.perdidos : dados.naoEncontrados;
+        const chave = subPerdidos === 'pendente' ? 'perdidos' : 'naoEncontrados';
+        html = `
+          <div class="adm-painel__topo">
+            <h2>Perdidos</h2>
+            <div class="adm-segmentos" role="group" aria-label="Estado dos perdidos">
+              <button type="button" class="chip ${subPerdidos === 'pendente' ? 'chip--ativo' : ''}" aria-pressed="${subPerdidos === 'pendente'}" data-sub="pendente">Pendentes</button>
+              <button type="button" class="chip ${subPerdidos === 'nao_encontrado' ? 'chip--ativo' : ''}" aria-pressed="${subPerdidos === 'nao_encontrado'}" data-sub="nao_encontrado">Não encontrados</button>
+            </div>
+          </div>
+          <p class="adm-painel__ajuda">${subPerdidos === 'pendente'
+            ? 'Pedidos dos alunos à espera. Os que têm sugestões aparecem primeiro.'
+            : 'Pedidos fechados sem resultado. Podes reabri-los se o objeto aparecer.'}</p>`;
+        if (!lista) html += falhou(chave);
+        else if (!lista.length) html += subPerdidos === 'pendente'
+          ? vazio('Nenhum pedido pendente.', 'Bom trabalho.')
+          : vazio('Nenhum pedido fechado como não encontrado.', '');
+        else {
+          const ordenada = [...lista].sort((a, b) => (Number(b.n_sugestoes) || 0) - (Number(a.n_sugestoes) || 0));
+          html += `<ul class="adm-lista">${ordenada.map(linhaPerdido).join('')}</ul>`;
+        }
+      } else if (filaAtual === 'encontrados') {
+        html = `<div class="adm-painel__topo"><h2>Encontrados por levantar</h2>
+          <a class="botao botao--secundario botao--compacto" href="/admin-registar.html">${icone('plus')} Registar</a></div>
+          <p class="adm-painel__ajuda">Objetos guardados na secretaria, visíveis na galeria pública.</p>`;
+        if (!dados.encontrados) html += falhou('encontrados');
+        else if (!dados.encontrados.length) html += vazio('Nada por levantar.', 'Quando registares um objeto encontrado, aparece aqui.');
+        else html += `<ul class="adm-lista">${dados.encontrados.map(linhaEncontrado).join('')}</ul>`;
+      } else if (filaAtual === 'reclamacoes') {
+        html = `<div class="adm-painel__topo"><h2>«Isto é meu!» por decidir</h2></div>
+          <p class="adm-painel__ajuda">Compara a prova do aluno com o objeto. Ao aprovar, o aluno recebe um código para levantar.</p>`;
+        if (!dados.reclamacoes) html += falhou('reclamacoes');
+        else if (!reclamacoesPendentes().length) html += vazio('Nenhum pedido por decidir.', 'Bom trabalho.');
+        else html += `<ul class="adm-lista">${reclamacoesPendentes().map(linhaReclamacao).join('')}</ul>`;
+      } else {
+        html = `<div class="adm-painel__topo"><h2>Prontos a levantar</h2></div>
+          <p class="adm-painel__ajuda">Correspondências confirmadas e pedidos aprovados à espera do aluno. Entrega com o código.</p>`;
+        if (!dados.correspondencias) html += falhou('correspondencias');
+        else if (!dados.correspondencias.length && !reclamacoesAprovadas().length) html += vazio('Nada à espera de levantamento.', '');
+        else html += `<ul class="adm-lista">${dados.correspondencias.map(linhaCorrespondencia).join('')}${reclamacoesAprovadas().map(linhaAprovada).join('')}</ul>`;
       }
+      el.innerHTML = html;
+      pintarIcones();
+    }
+
+    // ---------- Separadores (padrão ARIA: setas, Home e End) ----------
+    const separadores = [...document.querySelectorAll('#filas [role="tab"]')];
+    function escolherFila(botao, focar) {
+      separadores.forEach(s => {
+        const ativo = s === botao;
+        s.setAttribute('aria-selected', ativo);
+        s.tabIndex = ativo ? 0 : -1;
+      });
+      filaAtual = botao.dataset.fila;
+      $('painel').setAttribute('aria-labelledby', botao.id);
+      if (focar) botao.focus();
+      try { sessionStorage.setItem('adm-fila', filaAtual); } catch { /* sem armazenamento: não faz mal */ }
+      desenharFila();
+    }
+    separadores.forEach((s, i) => {
+      s.addEventListener('click', () => escolherFila(s));
+      s.addEventListener('keydown', e => {
+        const mapa = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: separadores.length - 1 };
+        if (!(e.key in mapa)) return;
+        e.preventDefault();
+        escolherFila(separadores[(mapa[e.key] + separadores.length) % separadores.length], true);
+      });
+    });
+    try {
+      const guardada = sessionStorage.getItem('adm-fila');
+      const s = separadores.find(x => x.dataset.fila === guardada);
+      if (s) escolherFila(s);
+    } catch { /* ignora */ }
+
+    // ---------- Ações nas filas (delegação de eventos) ----------
+    $('conteudo-fila').addEventListener('click', async e => {
+      const sub = e.target.closest('[data-sub]');
+      if (sub) { subPerdidos = sub.dataset.sub; desenharFila(); document.querySelector(`[data-sub="${subPerdidos}"]`)?.focus(); return; }
+      const botao = e.target.closest('[data-acao]');
+      if (!botao) return;
+      const { acao, id, titulo, aluno } = botao.dataset;
+      try {
+        if (acao === 'recarregar') return carregarTudo();
+        if (acao === 'nao-encontrado') {
+          if (!await confirmar({ titulo: 'Marcar como não encontrado?',
+            texto: `<p>O pedido <strong>${seguro(titulo)}</strong> fecha como «Não encontrado». O aluno vê esse estado e podes reabri-lo mais tarde.</p>`,
+            acao: 'Marcar não encontrado' })) return;
+          await api(`/itens/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ estado: 'nao_encontrado' }) });
+          toast('Pedido marcado como não encontrado.');
+        } else if (acao === 'reabrir') {
+          await api(`/itens/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ estado: 'pendente' }) });
+          toast('Pedido reaberto.');
+        } else if (acao === 'arquivar') {
+          if (!await confirmar({ titulo: 'Arquivar?',
+            texto: `<p><strong>${seguro(titulo)}</strong> sai das filas e da galeria pública. Usa isto para objetos doados ou descartados.</p>`,
+            acao: 'Arquivar', perigo: true })) return;
+          await api(`/itens/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ estado: 'arquivado' }) });
+          toast('Arquivado.');
+        } else if (acao === 'aprovar') {
+          if (!await confirmar({ titulo: 'Aprovar «Isto é meu!»?',
+            texto: `<p>${seguro(aluno)} passa a ter um código para levantar <strong>${seguro(titulo)}</strong>. Os outros pedidos sobre este objeto são rejeitados.</p>`,
+            acao: 'Aprovar' })) return;
+          await api('/reclamacoes/' + id, { method: 'PATCH', body: JSON.stringify({ decisao: 'aprovada' }) });
+          toast('Pedido aprovado. Está em «Prontos a levantar».');
+        } else if (acao === 'rejeitar') {
+          if (!await confirmar({ titulo: 'Rejeitar pedido?',
+            texto: `<p>O pedido de ${seguro(aluno)} sobre <strong>${seguro(titulo)}</strong> fica rejeitado.</p>`,
+            acao: 'Rejeitar', perigo: true })) return;
+          await api('/reclamacoes/' + id, { method: 'PATCH', body: JSON.stringify({ decisao: 'rejeitada' }) });
+          toast('Pedido rejeitado.');
+        } else if (acao === 'anular') {
+          if (!await confirmar({ titulo: 'Anular correspondência?',
+            texto: `<p>O código deixa de valer, <strong>${seguro(titulo)}</strong> volta a estar livre e o pedido do aluno volta a pendente.</p>`,
+            acao: 'Anular', perigo: true })) return;
+          await api(`/correspondencias/${id}/anular`, { method: 'POST' });
+          toast('Correspondência anulada.');
+        } else return;
+        await carregarTudo();
+      } catch (erro) {
+        toast(erro.message);
+        await carregarTudo();
+      }
+      // A linha onde estava o botão foi redesenhada: o foco volta ao painel, não se perde no <body>
+      $('painel').focus();
     });
 
-    carregarEstatisticas(); carregarPedidos();
+    // ---------- Entrega por código ----------
+    // Aceita "K7M2QX", "k7m2qx", "K7M 2QX" ou a leitura do QR "VALDORIO-AP:K7M2QX".
+    function lerCodigo(texto) {
+      const t = String(texto || '').toUpperCase().trim();
+      const qr = t.match(/VALDORIO-AP\W*([A-Z0-9]{6})\b/);
+      if (qr) return qr[1];
+      const limpo = t.replace(/[^A-Z0-9]/g, '');
+      return /^[A-Z0-9]{6}$/.test(limpo) ? limpo : null;
+    }
+
+    // Procura o código nas filas já carregadas, só para mostrar o objeto no diálogo.
+    // Quem decide é sempre o servidor.
+    // Mostra a foto do encontrado, a etiqueta (código + data) e o aluno: a staff confirma de relance.
+    function cartaoEntrega({ id, titulo, imagem_url, icone: ic, data }, paraQuem) {
+      return `<div class="adm-entrega-item">
+          <span class="adm-entrega-item__foto">${imagem_url
+            ? `<img src="${seguro(imagem_url)}" alt="Foto: ${seguro(titulo)}">`
+            : icone(ic || 'package')}</span>
+          <div class="adm-entrega-item__dados">
+            <p class="adm-entrega-item__titulo">${seguro(titulo)}</p>
+            ${etiquetaAchado({ id: Number(id), data_ocorrencia: data })}
+            <p>${paraQuem}</p>
+          </div>
+        </div>`;
+    }
+    function descreverCodigo(codigo) {
+      const c = (dados.correspondencias || []).find(x => String(x.codigo_devolucao || '').trim() === codigo);
+      if (c) {
+        const p = ladoCorr(c, 'perdido'), e = ladoCorr(c, 'encontrado');
+        return cartaoEntrega({ id: e.id, titulo: e.titulo, imagem_url: e.imagem_url, icone: e.icone, data: e.data_ocorrencia },
+          `Para <strong>${seguro(p.autor || 'o aluno')}</strong>${p.turma ? ` (${seguro(p.turma)})` : ''}, pedido «${seguro(p.titulo)}» <span class="adm-codigo">${codigoRC(p.id)}</span>.`);
+      }
+      const r = reclamacoesAprovadas().find(x => String(x.codigo_devolucao || '').trim() === codigo);
+      if (r) return cartaoEntrega({ id: r.item_id, titulo: r.titulo, imagem_url: r.imagem_url, icone: r.icone, data: r.data_ocorrencia },
+          `Para <strong>${seguro(r.aluno || 'o aluno')}</strong>${r.turma ? ` (${seguro(r.turma)})` : ''}, pelo «Isto é meu!».`);
+      return '<p>Este código não está nas filas carregadas. Se for válido, a entrega é registada; se não, aparece o erro.</p>';
+    }
+
+    $('form-entrega').addEventListener('submit', async e => {
+      e.preventDefault();
+      const campo = $('codigo'), erroEl = $('erro-codigo'), aviso = $('aviso-entrega');
+      aviso.innerHTML = '';
+      const codigo = lerCodigo(campo.value);
+      if (!codigo) {
+        erroEl.textContent = 'O código tem 6 letras ou números (ex.: K7M2QX).';
+        erroEl.hidden = false;
+        campo.setAttribute('aria-invalid', 'true');
+        campo.focus();
+        return;
+      }
+      erroEl.hidden = true;
+      campo.removeAttribute('aria-invalid');
+      campo.value = codigo;
+      if (!await confirmar({ titulo: `Entregar ${codigo}?`,
+        texto: descreverCodigo(codigo) + '<p class="adm-dialogo__nota">Confirma que o aluno está ao balcão e que o objeto é este.</p>',
+        acao: 'Confirmar entrega' })) return;
+      try {
+        const r = await api('/reclamacoes/entregar', { method: 'POST', body: JSON.stringify({ codigo }) });
+        // A API devolve o objeto e o aluno: última confirmação de quem levou o quê
+        const quem = r.aluno ? ` a ${seguro(r.aluno)}${r.turma ? ` (${seguro(r.turma)})` : ''}` : '';
+        const oque = r.titulo ? `«${seguro(r.titulo)}» entregue` : 'Entregue';
+        aviso.innerHTML = `<div class="mensagem mensagem--sucesso" role="status"><span>${oque}${quem}. O pedido ${seguro(codigo)} ficou fechado.</span></div>`;
+        campo.value = '';
+        await carregarTudo();
+      } catch (erro) {
+        aviso.innerHTML = `<div class="mensagem mensagem--erro" role="alert">${seguro(erro.message)}</div>`;
+      }
+      campo.focus();
+    });
+
+    pintarIcones();
+    $('conteudo-fila').innerHTML = '<div class="adm-carregar" aria-busy="true"><span class="esqueleto"></span><span class="esqueleto"></span><span class="esqueleto"></span></div>';
+    carregarTudo();
   </script>
 </body>
 </html>
