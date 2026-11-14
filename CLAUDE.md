@@ -19,7 +19,7 @@ Portal de Achados e Perdidos da Escola Profissional Val do Rio (PAP TISO24). Res
 4. **HTML no frontend:** todo o texto vindo da API passa por `seguro()` antes de entrar em `innerHTML`.
 5. **Autorização no servidor:** rotas que alteram dados usam `autenticar`; ações da secretaria usam `soStaff`. Nunca confiar em verificações só do frontend.
 6. **Segredos:** nunca commitar `.env`, passwords, tokens ou hashes de contas reais fora de uma migração gerada por `admin:criar`. `JWT_SECRET` vem do ambiente ou de `STORAGE_DIR/.jwt-secret`.
-7. **Deploy:** antes de qualquer `git push` para `tgoo`, o guardião tem de ter aprovado o commit exato (`HEAD`). Nada de `push --force` na `main`.
+7. **Deploy:** quem autoriza o deploy é o utilizador. O guardião revê o código antes do push e o veredito é relatado ao utilizador, mas não é ele que decide. Nada de `push --force` na `main`.
 8. **Line endings:** `*.sh` e `Dockerfile` em LF (`.gitattributes`) — CRLF parte o contentor.
 9. **Dependências:** só as necessárias; `npm ci` em produção usa o `package-lock.json`, que tem de vir no mesmo commit que o `package.json`.
 

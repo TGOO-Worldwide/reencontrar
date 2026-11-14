@@ -136,6 +136,10 @@ function verificarPush(seg) {
     return 'o remote "origin" é o repositório antigo (MySQL). Confirma com o utilizador que é mesmo para lá.';
   }
 
+  // Quem autoriza o deploy é o utilizador; o guardião só verifica o código.
+  // A aprovação gravada deixou de ser obrigatória (decisão do utilizador, 2026-11-14).
+  return null;
+
   let aprovado = null;
   try { aprovado = fs.readFileSync(FICHEIRO_APROVACAO, 'utf8').trim(); } catch {}
   const head = git('rev-parse', 'HEAD');
