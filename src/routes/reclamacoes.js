@@ -36,7 +36,8 @@ async function gerarCodigoUnico(ligacao) {
 async function bloquearEncontrado(ligacao, itemId) {
   const [[item]] = await ligacao.query(
     'SELECT id, tipo, estado, utilizador_id FROM itens WHERE id = ? FOR UPDATE', [itemId]);
-  if (!item) return { item: null, livre: false };
+  // Um achado de aluno ainda por entregar na secretaria é privado: responde como se não existisse
+  if (!item || item.estado === 'a_entregar') return { item: null, livre: false };
   if (item.tipo !== 'encontrado' || item.estado !== 'por_levantar') return { item, livre: false };
   const [[ocupado]] = await ligacao.query(
     `SELECT 1 AS x FROM correspondencias WHERE encontrado_id = ? AND estado = 'confirmada'

@@ -113,6 +113,7 @@ const ESTADOS = {
     arquivado:      ['nao-encontrado', 'Arquivado']
   },
   encontrado: {
+    a_entregar:   ['pendente', 'Por entregar na secretaria'],
     por_levantar: ['encontrado', 'Por levantar'],
     entregue:     ['entregue', 'Entregue'],
     arquivado:    ['nao-encontrado', 'Arquivado']
@@ -467,6 +468,7 @@ function desenharTopo(paginaAtiva) {
       <nav class="topo__nav" aria-label="Principal">
         ${ligacoes.map(([id, url, nome]) => `<a href="${url}"${atual(id)}>${nome}</a>`).join('')}
         <span class="topo__acoes">
+          <a class="botao botao--compacto botao--secundario" href="/achei.html"${atual('achei')}>Achei uma coisa</a>
           ${cta}
           ${sessao
             ? `<button type="button" class="botao botao--compacto botao--secundario" data-sair title="Terminar a sessão de ${seguro(primeiroNome)}">Sair</button>`
@@ -482,6 +484,7 @@ function desenharTopo(paginaAtiva) {
         <ul>
           ${ligacoes.map(([id, url, nome, ic]) => `<li><a href="${url}"${atual(id)}>${icone(ic)}${nome}</a></li>`).join('')}
           <li><a href="/reportar.html"${atual('reportar')}>${icone('circle-plus')}Perdi uma coisa</a></li>
+          <li><a href="/achei.html"${atual('achei')}>${icone('hand-helping')}Achei uma coisa</a></li>
         </ul>
         ${sessao
           ? `<p class="topo__utilizador">Sessão de ${seguro(primeiroNome)}</p><button type="button" class="topo__ligacao" data-sair>${icone('log-out')}Sair</button>`
@@ -536,6 +539,7 @@ function desenharRodape() {
           <ul>
             <li><a href="/">Achados</a></li>
             <li><a href="/reportar.html">Perdi uma coisa</a></li>
+            <li><a href="/achei.html">Achei uma coisa</a></li>
             <li><a href="/conta.html">Os meus pedidos</a></li>
           </ul>
         </nav>

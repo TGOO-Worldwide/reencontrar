@@ -84,7 +84,8 @@
               </div>
               <div class="campo">
                 <label for="local">Onde achas que o perdeste?</label>
-                <select id="local" name="local_id"><option value="">Não sei</option></select>
+                <select id="local" name="local_id" aria-describedby="erro-local"><option value="">Não sei</option></select>
+                <p class="campo__erro" id="erro-local" aria-live="polite" hidden></p>
               </div>
             </div>
           </section>
@@ -143,11 +144,45 @@
   <script src="/vendor/lucide/lucide.min.js"></script>
   <script src="/js/comum.js"></script>
   <script>
-    desenharTopo('reportar');
+    // Esta página serve dois formulários quase iguais:
+    //  /reportar.html -> «Perdi uma coisa» (pedido privado do aluno)
+    //  /achei.html    -> «Achei uma coisa» (o aluno regista um objeto que encontrou e entrega-o na secretaria)
+    const ACHEI = location.pathname === '/achei.html';
+    const PAGINA = ACHEI ? '/achei.html' : '/reportar.html';
+
+    desenharTopo(ACHEI ? 'achei' : 'reportar');
     if (typeof desenharRodape === 'function') desenharRodape();
 
-    // Só alunos com sessão podem reportar (o servidor também verifica)
-    if (!Sessao.obter()) location.replace('/entrar.html?voltar=' + encodeURIComponent('/reportar.html' + location.search));
+    // Só alunos com sessão podem registar (o servidor também verifica)
+    if (!Sessao.obter()) location.replace('/entrar.html?voltar=' + encodeURIComponent(PAGINA + location.search));
+
+    // Textos do modo «Achei uma coisa» (o HTML tem os do «Perdi uma coisa»)
+    if (ACHEI) {
+      const texto = (seletor, t) => { const el = document.querySelector(seletor); if (el) el.textContent = t; };
+      document.title = 'Achei uma coisa — Reencontrar';
+      document.querySelector('meta[name="description"]').content = 'Encontraste um objeto na Escola Profissional Val do Rio? Regista-o e entrega-o na secretaria.';
+      texto('.reporte__titulo', 'Achei uma coisa');
+      texto('.reporte__lead', 'Encontraste um objeto que não é teu? Regista-o aqui e entrega-o na secretaria: assim o dono consegue reencontrá-lo. O teu nome nunca aparece na galeria.');
+      texto('#t-passo-1', 'O que encontraste?');
+      document.getElementById('descricao').placeholder = 'Ex.: Casaco azul-marinho com capuz, tamanho M, com um porta-chaves no bolso.';
+      texto('#ajuda-descricao', 'Cor, marca e sinais particulares ajudam o dono a reconhecê-lo. Não escrevas nomes nem números de cartões. Pelo menos 10 caracteres.');
+      texto('label[for="data"]', 'Quando o encontraste? ');
+      document.querySelector('label[for="data"]').insertAdjacentHTML('beforeend', '<span class="obrigatorio">(obrigatório)</span>');
+      texto('#ajuda-data', 'O dia em que o encontraste.');
+      texto('label[for="local"]', 'Onde o encontraste? ');
+      document.querySelector('label[for="local"]').insertAdjacentHTML('beforeend', '<span class="obrigatorio">(obrigatório)</span>');
+      document.querySelector('#local option[value=""]').textContent = 'Escolhe o local';
+      texto('#sem-foto', 'Não tires foto a cartões nem a documentos: têm dados pessoais. Descreve-o por palavras e entrega-o na secretaria.');
+      texto('.reporte__resumo .reporte__subtitulo', 'Confirma o registo');
+      document.getElementById('dicas').innerHTML = `
+        <li>Tira a foto ao objeto tal como está, com boa luz.</li>
+        <li>Indica o sítio exato onde o encontraste: ajuda o dono a ter a certeza.</li>
+        <li>Depois de registares, leva o objeto à secretaria da escola.</li>`;
+      texto('.reporte__privado', 'Enquanto não o entregares, o registo só é visto por ti e pela secretaria. Depois aparece nos achados, sem o teu nome.');
+      texto('#t-sucesso', 'Obrigado! Agora entrega-o na secretaria');
+      texto('.sucesso-reporte__texto', 'Leva o objeto à secretaria da escola e diz o código da etiqueta. Assim que a secretaria o receber, aparece nos achados para o dono o reencontrar.');
+      texto('#ver-estado', 'Ver os meus achados');
+    }
 
     // Tamanhos standard usados em Portugal
     const TAMANHOS = {
@@ -155,6 +190,7 @@
       'Calçado': ['35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46']
     };
     const MIN_DESCRICAO = 10;
+    const TEXTO_ENVIAR = ACHEI ? 'Registar achado' : 'Enviar pedido';
 
     const $ = id => document.getElementById(id);
     const form = $('form');
@@ -177,7 +213,7 @@
 
     // ---------- Rascunho (só quando a sessão expira a meio) ----------
     // Fica no sessionStorage deste separador e é apagado assim que o pedido é enviado.
-    const CHAVE_RASCUNHO = 'reportar-rascunho';
+    const CHAVE_RASCUNHO = ACHEI ? 'achei-rascunho' : 'reportar-rascunho';
     function guardarRascunho() {
       try {
         sessionStorage.setItem(CHAVE_RASCUNHO, JSON.stringify({
@@ -288,6 +324,9 @@
         if (!data) { mostrarErro('data', 'Indica o dia (pode ser aproximado).'); primeiro ||= $('data'); }
         else if (data > hojeISO()) { mostrarErro('data', 'A data não pode ser no futuro.'); primeiro ||= $('data'); }
         else limparErro('data');
+        // No «Achei uma coisa» o local é obrigatório: é o que ajuda o dono a ter a certeza
+        if (ACHEI && !$('local').value) { mostrarErro('local', 'Escolhe o sítio onde o encontraste.'); primeiro ||= $('local'); }
+        else limparErro('local');
         return primeiro;
       }
       return null;
@@ -304,6 +343,7 @@
       if (t && t.length < MIN_DESCRICAO) validarPasso(2);
     });
     $('data').addEventListener('change', () => { if (!$('erro-data').hidden) validarPasso(2); });
+    $('local').addEventListener('change', () => { if ($('local').value) limparErro('local'); });
 
     // Chips de ajuda: acrescentam o início de uma frase e põem o cursor no fim
     document.querySelectorAll('[data-inserir]').forEach(b => b.addEventListener('click', () => {
@@ -323,7 +363,7 @@
       document.querySelectorAll('.passo').forEach(s => { s.hidden = Number(s.dataset.passo) !== n; });
       $('passos').innerHTML = passosIndicador(['O quê', 'Descrição', 'Foto e confirmação'], n - 1);
       $('voltar').textContent = n === 1 ? 'Cancelar' : 'Voltar';
-      $('avancar').textContent = n === 3 ? 'Enviar pedido' : 'Continuar';
+      $('avancar').textContent = n === 3 ? TEXTO_ENVIAR : 'Continuar';
       if (n === 3) prepararPasso3();
       $('aviso-envio').innerHTML = '';
       if (focar) {
@@ -348,7 +388,7 @@
         let destino = '/';
         try {
           const ref = new URL(document.referrer);
-          if (ref.origin === location.origin && !['/entrar.html', '/reportar.html', '/publicar.html'].includes(ref.pathname)) destino = ref.pathname + ref.search;
+          if (ref.origin === location.origin && !['/entrar.html', '/reportar.html', '/achei.html', '/publicar.html'].includes(ref.pathname)) destino = ref.pathname + ref.search;
         } catch {}
         location.href = destino;
         return;
@@ -371,7 +411,9 @@
     // ---------- Passo 3: foto + resumo ----------
     function prepararPasso3() {
       if (!campoFotoCtl) {
-        $('zona-foto').innerHTML = campoFoto({ obrigatoria: false, nome: 'imagem', ajuda: 'Se tiveres uma foto do objeto, ajuda a secretaria a reconhecê-lo. JPG, PNG ou WebP.' });
+        $('zona-foto').innerHTML = ACHEI
+          ? campoFoto({ obrigatoria: true, nome: 'imagem', ajuda: 'Tira uma foto ao objeto: é o que ajuda o dono a reconhecê-lo. JPG, PNG ou WebP.' })
+          : campoFoto({ obrigatoria: false, nome: 'imagem', ajuda: 'Se tiveres uma foto do objeto, ajuda a secretaria a reconhecê-lo. JPG, PNG ou WebP.' });
         campoFotoCtl = ligarCampoFoto($('zona-foto'));
         desenharIcones();
       }
@@ -387,7 +429,7 @@
         ['Cor', $('cor').value.trim() || 'Não indicada', 2],
         ...(cat && cat.tem_tamanho ? [['Tamanho', $('tamanho').value || 'Não indicado', 2]] : []),
         ['Quando', $('data').value ? new Date($('data').value + 'T00:00:00').toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' }) : '—', 2],
-        ['Onde', local ? local.nome : 'Não sei', 2]
+        ['Onde', local ? local.nome : (ACHEI ? '—' : 'Não sei'), 2]
       ];
       $('resumo').innerHTML = linhas.map(([rotulo, valor, p]) => `
         <div class="pares__linha">
@@ -412,7 +454,7 @@
       const cat = categoriaEscolhida();
       // Rede de segurança: sem categoria não se envia (volta ao passo 1, onde o erro aparece)
       if (!cat) {
-        aEnviar = false; botao.disabled = false; botao.textContent = 'Enviar pedido';
+        aEnviar = false; botao.disabled = false; botao.textContent = TEXTO_ENVIAR;
         history.go(1 - passo);
         return;
       }
@@ -426,9 +468,16 @@
         dados.append('data_ocorrencia', $('data').value);
         // A foto é comprimida no telemóvel (lado maior ≤1600px, sem EXIF/GPS) antes de subir
         const foto = campoFotoCtl && !cat.sensivel ? await campoFotoCtl.obterFicheiro() : null;
+        if (ACHEI && !cat.sensivel && !foto) {
+          // Sem foto não se envia: o aviso aparece e o botão volta ao normal
+          aviso($('aviso-envio'), 'erro', 'Tira ou escolhe uma foto do objeto: é o que ajuda o dono a reconhecê-lo.');
+          $('aviso-envio').scrollIntoView({ block: 'center' });
+          botao.disabled = false; botao.textContent = TEXTO_ENVIAR; aEnviar = false;
+          return;
+        }
         if (foto) dados.append('imagem', foto, 'foto' + (foto.type === 'image/png' ? '.png' : foto.type === 'image/webp' ? '.webp' : '.jpg'));
 
-        const { id } = await api('/itens/perdidos', { method: 'POST', body: dados });
+        const { id } = await api(ACHEI ? '/itens/achados' : '/itens/perdidos', { method: 'POST', body: dados });
         await mostrarSucesso(id);
       } catch (erro) {
         if (erro.estado === 401) {
@@ -436,14 +485,14 @@
           guardarRascunho();
           const msg = aviso($('aviso-envio'), 'erro', 'A tua sessão terminou. Entra outra vez: o que escreveste fica guardado (a foto não).');
           msg.querySelector('span').insertAdjacentHTML('beforeend',
-            ` <a href="/entrar.html?voltar=${encodeURIComponent('/reportar.html?rascunho=1')}">Entrar outra vez</a>`);
+            ` <a href="/entrar.html?voltar=${encodeURIComponent(PAGINA + '?rascunho=1')}">Entrar outra vez</a>`);
         } else {
           // Só mostramos mensagens da API (trazem .estado); um erro interno do JS fica com uma mensagem genérica
-          aviso($('aviso-envio'), 'erro', erro.estado !== undefined && erro.message ? erro.message : 'Não foi possível enviar o pedido. Tenta de novo.');
+          aviso($('aviso-envio'), 'erro', erro.estado !== undefined && erro.message ? erro.message : 'Não foi possível enviar. Tenta de novo.');
         }
         // No telemóvel o aviso pode ficar fora do ecrã (por cima da barra fixa): traz-o para a vista
         $('aviso-envio').scrollIntoView({ block: 'center' });
-        botao.disabled = false; botao.textContent = 'Enviar pedido';
+        botao.disabled = false; botao.textContent = TEXTO_ENVIAR;
         aEnviar = false;
       }
     }
@@ -458,10 +507,10 @@
       $('sucesso').hidden = false;
       $('sucesso-etiqueta').innerHTML = etiquetaAchado(item, { grande: true });
       $('barra').hidden = true;
-      $('ver-estado').href = '/conta.html#pedido-' + id;
+      $('ver-estado').href = '/conta.html#' + (ACHEI ? 'achado-' : 'pedido-') + id;
       // Substitui a entrada atual; as entradas #passo-N anteriores continuam no histórico,
       // mas o popstate vê o ecrã de sucesso e leva a "Os meus pedidos" (não reabre o formulário)
-      history.replaceState({ enviado: true }, '', '/reportar.html');
+      history.replaceState({ enviado: true }, '', PAGINA);
       window.scrollTo(0, 0);
       $('t-sucesso').focus({ preventScroll: true });
       desenharIcones();

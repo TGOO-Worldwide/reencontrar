@@ -1,4 +1,5 @@
-// src/routes/itens.js — objetos PERDIDOS (reportados pelos alunos) e ENCONTRADOS (registados pela secretaria)
+// src/routes/itens.js — objetos PERDIDOS (reportados pelos alunos) e ENCONTRADOS (registados pela
+// secretaria, ou por um aluno em «Achei uma coisa» — esses ficam "a_entregar" até a secretaria os receber)
 //
 // Regras principais (docs/contrato.md §0–§3):
 //  * o público só vê ENCONTRADOS "por levantar", sem nomes de pessoas;
@@ -274,7 +275,7 @@ router.get('/meus', autenticar, async (req, res) => {
 });
 
 // GET /api/itens/admin?tipo=perdido&estado=pendente&q=... — lista completa para a secretaria
-const ESTADOS_VALIDOS = ['pendente', 'encontrado', 'devolvido', 'nao_encontrado', 'arquivado', 'por_levantar', 'entregue'];
+const ESTADOS_VALIDOS = ['pendente', 'encontrado', 'devolvido', 'nao_encontrado', 'arquivado', 'a_entregar', 'por_levantar', 'entregue'];
 router.get('/admin', autenticar, soStaff, async (req, res) => {
   try {
     const { tipo, estado } = req.query;
@@ -372,15 +373,78 @@ router.post('/encontrados', autenticar, soStaff, uploadFoto, async (req, res) =>
   }
 });
 
-// GET /api/itens/:id — detalhe. Encontrados: público. Perdidos: só o dono ou a secretaria.
+// POST /api/itens/achados — "Achei uma coisa": um aluno regista um objeto que encontrou.
+// O objeto ainda está com ele: fica "a_entregar" (privado) até a secretaria confirmar que o recebeu.
+// Foto obrigatória, exceto em categorias sensíveis (cartões, documentos: não se fotografam dados pessoais).
+router.post('/achados', autenticar, uploadFoto, async (req, res) => {
+  let imagem_url = null;
+  try {
+    imagem_url = await verificarFoto(req);
+    const { erro, dados } = await lerCamposItem(req.body || {}, { encontrado: true });
+    if (erro) { await apagarFoto(imagem_url); return res.status(400).json({ erro }); }
+    const [[cat]] = await pool.query('SELECT sensivel FROM categorias WHERE id = ?', [dados.categoria_id]);
+    if (cat.sensivel && imagem_url) { await apagarFoto(imagem_url); imagem_url = null; } // nunca guardar foto de um cartão/documento
+    if (!cat.sensivel && !imagem_url) return res.status(400).json({ erro: 'A foto é obrigatória: ajuda o dono a reconhecer o objeto.' });
+
+    const [[novo]] = await pool.query(
+      `INSERT INTO itens (titulo, descricao, tamanho, cor, tipo, estado, data_ocorrencia, imagem_url, categoria_id, local_id, utilizador_id)
+       VALUES (?, ?, ?, ?, 'encontrado', 'a_entregar', ?, ?, ?, ?, ?) RETURNING id`,
+      [dados.titulo, dados.descricao, dados.tamanho, dados.cor, dados.data_ocorrencia, imagem_url,
+       dados.categoria_id, dados.local_id, req.utilizador.id]);
+    res.status(201).json({ id: novo.id });
+  } catch (erro) {
+    await apagarFoto(imagem_url);
+    responderErro(res, erro, 'Erro ao registar o objeto.');
+  }
+});
+
+// GET /api/itens/meus-achados — os objetos que o próprio aluno encontrou e registou
+const ESTADO_ACHADO = {
+  a_entregar: 'Por entregar na secretaria',
+  por_levantar: 'Na secretaria · à espera do dono',
+  entregue: 'Devolvido ao dono',
+  arquivado: 'Arquivado'
+};
+router.get('/meus-achados', autenticar, async (req, res) => {
+  try {
+    const [linhas] = await pool.query(SELECT_ITEM +
+      " WHERE i.tipo = 'encontrado' AND i.utilizador_id = ? ORDER BY i.criado_em DESC, i.id DESC", [req.utilizador.id]);
+    res.json(linhas.map(l => ({ ...itemPublico(l, { dono: true }), estado_publico: ESTADO_ACHADO[l.estado] || l.estado })));
+  } catch (erro) {
+    responderErro(res, erro, 'Erro ao obter os objetos que encontraste.');
+  }
+});
+
+// POST /api/itens/:id/receber — a secretaria confirma que recebeu um achado de aluno.
+// Passa a "por_levantar": entra na galeria e nas sugestões. Responde com as sugestões de perdidos.
+router.post('/:id/receber', autenticar, soStaff, async (req, res) => {
+  try {
+    if (!ehId(req.params.id)) return res.status(404).json({ erro: 'Item não encontrado.' });
+    const id = Number(req.params.id);
+    await emTransacao(async ligacao => {
+      const [[item]] = await ligacao.query('SELECT tipo, estado FROM itens WHERE id = ? FOR UPDATE', [id]);
+      if (!item) throw erroHttp(404, 'Item não encontrado.');
+      if (item.tipo !== 'encontrado' || item.estado !== 'a_entregar') throw erroHttp(409, 'Este objeto já não está à espera de entrega.');
+      await ligacao.query("UPDATE itens SET estado = 'por_levantar' WHERE id = ?", [id]);
+    });
+    const [[item]] = await pool.query(SELECT_ITEM + ' WHERE i.id = ?', [id]);
+    res.json({ ok: true, sugestoes: sugestoesPara(item, await carregarCandidatos()) });
+  } catch (erro) {
+    responderErro(res, erro, 'Erro ao confirmar a receção.');
+  }
+});
+
+// GET /api/itens/:id — detalhe. Encontrados: público (exceto "a_entregar"). Perdidos e "a_entregar": só o dono ou a secretaria.
 router.get('/:id', sessaoOpcional, async (req, res) => {
   try {
     if (!ehId(req.params.id)) return res.status(404).json({ erro: 'Item não encontrado.' });
     const [[l]] = await pool.query(SELECT_ITEM + ' WHERE i.id = ?', [Number(req.params.id)]);
     const staff = ehStaff(req.utilizador);
     const dono = Boolean(l && req.utilizador && l.utilizador_id === req.utilizador.id);
-    // Um perdido de outra pessoa responde como se não existisse (não revela que existe)
-    if (!l || (l.tipo === 'perdido' && !staff && !dono)) return res.status(404).json({ erro: 'Item não encontrado.' });
+    // Um perdido de outra pessoa responde como se não existisse (não revela que existe).
+    // O mesmo para um achado de aluno que ainda não chegou à secretaria ("a_entregar").
+    const privado = l && (l.tipo === 'perdido' || l.estado === 'a_entregar');
+    if (!l || (privado && !staff && !dono)) return res.status(404).json({ erro: 'Item não encontrado.' });
     const item = itemPublico(l, { staff, dono });
     if (dono) item.meu = true;
     res.json(item);
@@ -418,6 +482,9 @@ async function mudarEstado(ligacao, id, novo, quem, utilizadorId) {
     if (!(permitidas[item.estado] || []).includes(novo)) {
       throw erroHttp(409, 'Não é possível mudar este pedido para esse estado.');
     }
+  } else if (item.estado === 'a_entregar') {
+    // Achado de aluno que nunca chegou à secretaria: só a secretaria o arquiva
+    if (quem !== 'staff' || novo !== 'arquivado') throw erroHttp(409, 'Não é possível mudar este objeto para esse estado.');
   } else {
     // Encontrado: a secretaria só o pode arquivar (doado/descartado) e só se estiver livre
     if (novo !== 'arquivado' || item.estado !== 'por_levantar') {

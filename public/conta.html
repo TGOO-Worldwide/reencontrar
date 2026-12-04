@@ -39,6 +39,13 @@
       <p class="conta__nota">Objetos da galeria de achados que disseste serem teus.</p>
       <div id="reclamacoes"></div>
     </section>
+
+    <!-- Objetos que o aluno encontrou e registou em «Achei uma coisa» -->
+    <section class="conta__reclamacoes" aria-labelledby="t-achados">
+      <h2 class="conta__subtitulo" id="t-achados">Objetos que encontraste</h2>
+      <p class="conta__nota">O que registaste em «Achei uma coisa». Depois de o entregares na secretaria, aparece nos achados (sem o teu nome).</p>
+      <div id="meus-achados"></div>
+    </section>
   </main>
 
   <!-- Confirmação de cancelamento (diálogo nativo: prende o foco e fecha com Esc) -->
@@ -295,9 +302,51 @@
       desenharIcones();
     }
 
+    // ---------- Objetos que o aluno encontrou («Achei uma coisa») ----------
+    const AJUDA_ACHADO = {
+      a_entregar:   'Leva o objeto à secretaria da escola e diz o código da etiqueta.',
+      por_levantar: 'Já está na secretaria. Obrigado! Agora o dono pode encontrá-lo nos achados.',
+      entregue:     'O objeto já voltou ao dono. Obrigado pela ajuda!',
+      arquivado:    'A secretaria fechou este registo.'
+    };
+    async function carregarAchados() {
+      const el = $('meus-achados');
+      estadoCarregamento(el);
+      let lista;
+      try { lista = await api('/itens/meus-achados'); }
+      catch (erro) { mostrarErroCarregar(el, erro, 'Não foi possível carregar os objetos que encontraste.', carregarAchados); return; }
+      if (!lista.length) {
+        estadoVazio(el, { titulo: 'Ainda não registaste nenhum achado', texto: 'Encontraste alguma coisa que não é tua? Regista-a e entrega-a na secretaria.', acao: { texto: 'Achei uma coisa', href: '/achei.html' } });
+        return;
+      }
+      el.innerHTML = `<ul class="reclamacoes">${lista.map(a => {
+        const foto = a.imagem_url ? `<img src="${seguro(a.imagem_url)}" alt="" loading="lazy">` : icone(a.icone || 'package');
+        // Só os que já estão na secretaria têm página pública
+        const titulo = a.estado === 'por_levantar'
+          ? `<a class="reclamacao__titulo" href="/item.html?id=${Number(a.id)}">${seguro(a.titulo)}</a>`
+          : `<p class="reclamacao__titulo">${seguro(a.titulo)}</p>`;
+        return `
+          <li class="reclamacao cartao" id="achado-${Number(a.id)}">
+            <span class="pedido__miniatura">${foto}</span>
+            <div class="reclamacao__dados">
+              ${titulo}
+              <p class="pedido__meta"><span class="pedido__codigo">${codigoAchado(a.id)}</span>${dataPT(a.data_ocorrencia) ? ' · encontrado a ' + seguro(dataPT(a.data_ocorrencia)) : ''}${a.local ? ' · ' + seguro(a.local) : ''}</p>
+              ${badgeEstado('encontrado', a.estado)}
+              <p class="reclamacao__ajuda">${seguro(AJUDA_ACHADO[a.estado] || '')}</p>
+            </div>
+          </li>`;
+      }).join('')}</ul>`;
+      desenharIcones();
+      // Vindo do ecrã de sucesso (#achado-ID): destaca o achado acabado de registar
+      const alvo = location.hash.match(/^#achado-(\d+)$/);
+      const item = alvo && document.getElementById('achado-' + alvo[1]);
+      if (item) { item.classList.add('pedido--destaque'); item.scrollIntoView({ block: 'start' }); }
+    }
+
     if (Sessao.obter()) {   // sem sessão a página já está a ser redirecionada: não vale a pena pedir nada
       carregarPedidos();
       carregarReclamacoes();
+      carregarAchados();
     }
   </script>
 </body>

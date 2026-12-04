@@ -135,3 +135,12 @@ Marca: gerar `public/marca/logo-horizontal.png` (~440px de largura), `public/mar
 - Não usar a base `localhost:5432` nem o servidor `:3450` (são do orquestrador). Para testar: PGlite próprio (`npx pglite-server --port=<porta> --max-connections=10`, esperar pela porta) e servidor próprio (`PORT=<porta> DATABASE_URL=postgresql://postgres:postgres@localhost:<porta-db>/postgres STORAGE_DIR=<pasta temporária> node src/server.js`). Portas por bloco: A db 5601; B db 5602 / http 3462; C db 5603 / http 3463; D http 3464; E db 5605 / http 3465; F db 5606 / http 3466. Parar no fim tudo o que arrancou.
 - Texto em pt-PT, informal com o aluno ("Perdeste…"), comentários didáticos curtos como no código existente.
 - Relatório final: ficheiros alterados, o que testou e como, o que ficou por fazer, desvios ao contrato.
+
+## 7. Adenda (2026-12-04): «Achei uma coisa»
+
+Pedido do utilizador: os alunos também podem registar objetos que encontraram.
+
+- Novo estado do encontrado: `a_entregar` (migração 005). Fluxo: `a_entregar` → (secretaria carrega em «Recebido») → `por_levantar` → `entregue`. A secretaria pode arquivar um `a_entregar`; o aluno não.
+- `a_entregar` é **privado** (como um perdido): fora da galeria, das sugestões, das reclamações e das correspondências; `GET /api/itens/:id` dá 404 a quem não é o dono nem a secretaria. O autor nunca aparece ao público.
+- Rotas: `POST /api/itens/achados` (`autenticar`; foto obrigatória exceto categorias sensíveis, onde uma foto enviada é descartada; local e data obrigatórios), `GET /api/itens/meus-achados` (`autenticar`), `POST /api/itens/:id/receber` (`soStaff`, `a_entregar` → `por_levantar`, devolve sugestões).
+- Páginas: `/achei.html` (servida pelo servidor a partir de `reportar.html`, que muda os textos pelo endereço), secção «Objetos que encontraste» em `conta.html`, fila «Entregas de alunos» em `admin.html`, botão «Achei uma coisa» no topo, menu, rodapé e hero.

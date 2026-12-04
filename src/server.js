@@ -16,6 +16,8 @@ app.disable('x-powered-by');
 app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
 app.use(express.json());
 app.use(express.static(path.join(raiz, 'public')));                // frontend (HTML/CSS/JS)
+// "Achei uma coisa" usa o mesmo formulário de 3 passos do "Perdi uma coisa" (a página escolhe os textos pelo endereço)
+app.get('/achei.html', (req, res) => res.sendFile(path.join(raiz, 'public', 'reportar.html')));
 
 // ---------- Fotos dos objetos (/uploads) ----------
 // Mesmo que alguém consiga guardar um ficheiro malicioso, ele não corre como página:

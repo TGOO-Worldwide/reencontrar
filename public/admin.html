@@ -56,6 +56,9 @@
         <button role="tab" id="tab-perdidos" aria-controls="painel" aria-selected="true" data-fila="perdidos">
           <i data-lucide="search"></i><span>Perdidos pendentes</span><b class="adm-contador" id="c-perdidos">–</b>
         </button>
+        <button role="tab" id="tab-entregas" aria-controls="painel" aria-selected="false" tabindex="-1" data-fila="entregas">
+          <i data-lucide="hand-helping"></i><span>Entregas de alunos</span><b class="adm-contador" id="c-entregas">–</b>
+        </button>
         <button role="tab" id="tab-encontrados" aria-controls="painel" aria-selected="false" tabindex="-1" data-fila="encontrados">
           <i data-lucide="package"></i><span>Encontrados por levantar</span><b class="adm-contador" id="c-encontrados">–</b>
         </button>
@@ -147,7 +150,7 @@
 
     // ---------- Dados ----------
     // Cada fila carrega à parte: se uma falhar, as outras continuam a aparecer.
-    const dados = { perdidos: null, naoEncontrados: null, encontrados: null, reclamacoes: null, correspondencias: null };
+    const dados = { perdidos: null, naoEncontrados: null, entregas: null, encontrados: null, reclamacoes: null, correspondencias: null };
     const erros = {};
     let filaAtual = 'perdidos';
     let subPerdidos = 'pendente';                  // 'pendente' | 'nao_encontrado'
@@ -162,6 +165,7 @@
         carregarEstatisticas(),
         carregar('perdidos', '/itens/admin?tipo=perdido&estado=pendente'),
         carregar('naoEncontrados', '/itens/admin?tipo=perdido&estado=nao_encontrado'),
+        carregar('entregas', '/itens/admin?tipo=encontrado&estado=a_entregar'),
         carregar('encontrados', '/itens/admin?tipo=encontrado&estado=por_levantar'),
         carregar('reclamacoes', '/reclamacoes'),
         carregar('correspondencias', '/correspondencias?estado=confirmada')
@@ -186,6 +190,7 @@
     function atualizarContadores() {
       const n = (lista) => lista ? lista.length : '!';
       $('c-perdidos').textContent = n(dados.perdidos);
+      $('c-entregas').textContent = n(dados.entregas);
       $('c-encontrados').textContent = n(dados.encontrados);
       $('c-reclamacoes').textContent = dados.reclamacoes ? reclamacoesPendentes().length : '!';
       $('c-correspondencias').textContent = dados.correspondencias
@@ -273,6 +278,24 @@
         </li>`;
     }
 
+    // Achado registado por um aluno em «Achei uma coisa», à espera de chegar à secretaria
+    function linhaEntrega(i) {
+      return `
+        <li class="adm-linha">
+          ${miniatura(i)}
+          <div class="adm-linha__corpo">
+            <p class="adm-linha__titulo">${seguro(i.titulo)}</p>
+            <p class="adm-linha__meta">Encontrado por ${seguro(i.autor || 'um aluno')}${i.turma ? ' · ' + seguro(i.turma) : ''} · ${seguro(i.categoria || '')}${i.local ? ' · ' + seguro(i.local) : ''}</p>
+            ${etiqueta(i.id, i.data_ocorrencia)}
+            ${i.descricao ? `<p class="adm-linha__meta">${seguro(i.descricao)}</p>` : ''}
+          </div>
+          <div class="adm-linha__acoes">
+            <button class="botao botao--compacto" type="button" data-acao="receber" data-id="${i.id}" data-titulo="${seguro(i.titulo)}" data-aluno="${seguro(i.autor || 'o aluno')}">Recebido</button>
+            <button class="botao botao--texto botao--compacto" type="button" data-acao="arquivar" data-id="${i.id}" data-titulo="${seguro(i.titulo)}">Arquivar</button>
+          </div>
+        </li>`;
+    }
+
     function linhaReclamacao(r) {
       return `
         <li class="adm-linha">
@@ -347,6 +370,12 @@
           const ordenada = [...lista].sort((a, b) => (Number(b.n_sugestoes) || 0) - (Number(a.n_sugestoes) || 0));
           html += `<ul class="adm-lista">${ordenada.map(linhaPerdido).join('')}</ul>`;
         }
+      } else if (filaAtual === 'entregas') {
+        html = `<div class="adm-painel__topo"><h2>Entregas de alunos</h2></div>
+          <p class="adm-painel__ajuda">Objetos que os alunos encontraram e registaram em «Achei uma coisa». Quando o aluno te entregar o objeto, confirma o código da etiqueta e carrega em «Recebido»: passa a aparecer na galeria.</p>`;
+        if (!dados.entregas) html += falhou('entregas');
+        else if (!dados.entregas.length) html += vazio('Nenhuma entrega à espera.', 'Quando um aluno registar um achado, aparece aqui.');
+        else html += `<ul class="adm-lista">${dados.entregas.map(linhaEntrega).join('')}</ul>`;
       } else if (filaAtual === 'encontrados') {
         html = `<div class="adm-painel__topo"><h2>Encontrados por levantar</h2>
           <a class="botao botao--secundario botao--compacto" href="/admin-registar.html">${icone('plus')} Registar</a></div>
@@ -424,6 +453,13 @@
             acao: 'Arquivar', perigo: true })) return;
           await api(`/itens/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ estado: 'arquivado' }) });
           toast('Arquivado.');
+        } else if (acao === 'receber') {
+          if (!await confirmar({ titulo: 'Recebeste este objeto?',
+            texto: `<p>Confirma que ${seguro(aluno)} te entregou <strong>${seguro(titulo)}</strong> e que o código da etiqueta é o mesmo. O objeto passa a aparecer na galeria de achados.</p>`,
+            acao: 'Recebido' })) return;
+          const r = await api(`/itens/${id}/receber`, { method: 'POST' });
+          const n = (r.sugestoes || []).length;
+          toast(n ? `Recebido. Há ${n} ${n === 1 ? 'pedido parecido' : 'pedidos parecidos'}: vê em «Encontrados por levantar».` : 'Recebido. Já está na galeria de achados.');
         } else if (acao === 'aprovar') {
           if (!await confirmar({ titulo: 'Aprovar «Isto é meu!»?',
             texto: `<p>${seguro(aluno)} passa a ter um código para levantar <strong>${seguro(titulo)}</strong>. Os outros pedidos sobre este objeto são rejeitados.</p>`,
