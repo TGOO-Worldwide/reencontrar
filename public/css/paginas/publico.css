@@ -68,11 +68,9 @@
 /* Botões nunca partem o texto: se não couberem lado a lado, ficam um por linha */
 .heroi__acoes .botao { flex: 1 1 auto; white-space: nowrap; }
 
-/* Telemóvel: o topo já tem "Perdi uma coisa" sempre visível; repetir o mesmo botão verde
-   no hero, ao lado de "Procurar", diluía a hierarquia. Fica só "Ver achados". */
+/* Telemóvel: «Perdi uma coisa» e «Achei uma coisa» ficam lado a lado, com o mesmo destaque;
+   «Ver achados» passa a ser uma ligação simples por baixo. */
 @media (max-width: 767px) {
-  .heroi__perdi { display: none; }
-
   /* Telemóvel: o vídeo ocupa o ecrã todo (abaixo do cabeçalho de 56px) e o texto fica
      compacto em baixo, sobre um véu só na parte de baixo — o rosto e o telemóvel ficam livres. */
   .heroi__palco { min-height: calc(100vh - 56px); min-height: calc(100svh - 56px); }
@@ -87,9 +85,12 @@
   .heroi__etiqueta, .heroi__lead { display: none; }
   .heroi__titulo { font-size: 28px; line-height: 34px; margin-bottom: var(--e-3); }
   .heroi__pesquisa { height: 48px; margin-bottom: var(--e-2); }
-  .heroi__acoes .botao {
-    min-height: 40px; padding-block: 0; font-size: 14px;
-    background: transparent; border-color: transparent; justify-content: flex-start; padding-inline: 0;
+  /* «Perdi» e «Achei» lado a lado, do mesmo tamanho; «Ver achados» fica como ligação simples por baixo */
+  .heroi__acoes { gap: var(--e-2); }
+  .heroi__perdi, .heroi__achei { flex: 1 1 0; min-height: 48px; padding-inline: var(--e-2); }
+  .heroi .heroi__acoes .heroi__ver {   /* mais específico que as regras do .palco para .botao--secundario */
+    flex: 1 1 100%; min-height: 40px; padding: 0; font-size: 14px;
+    background: transparent; border-color: transparent; color: #fff; justify-content: flex-start;
   }
 }
 

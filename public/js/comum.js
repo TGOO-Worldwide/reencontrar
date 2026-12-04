@@ -436,7 +436,13 @@ function desenharTopo(paginaAtiva) {
     ...(sessao ? [['conta', '/conta.html', 'Os meus pedidos', 'list-checks']] : []),
     ...(staff ? [['admin', '/admin.html', 'Secretaria', 'clipboard-list']] : [])
   ];
-  const cta = `<a class="botao botao--compacto topo__cta" href="/reportar.html"${atual('reportar')}>Perdi uma coisa</a>`;
+  // Os dois botões principais, com o mesmo destaque: «Perdi» (verde) e «Achei» (azul-marinho).
+  // No telemóvel pequeno mostram o rótulo curto; o aria-label diz sempre o nome completo.
+  const botaoTopo = (href, id, classe, longo, curto) =>
+    `<a class="botao botao--compacto ${classe} topo__cta" href="${href}"${atual(id)} aria-label="${longo}">` +
+    `<span class="topo__cta-longo">${longo}</span><span class="topo__cta-curto" aria-hidden="true">${curto}</span></a>`;
+  const cta = botaoTopo('/reportar.html', 'reportar', '', 'Perdi uma coisa', 'Perdi') +
+              botaoTopo('/achei.html', 'achei', 'botao--azul', 'Achei uma coisa', 'Achei');
 
   let topo = document.getElementById('topo');
   if (!topo) {
@@ -468,7 +474,6 @@ function desenharTopo(paginaAtiva) {
       <nav class="topo__nav" aria-label="Principal">
         ${ligacoes.map(([id, url, nome]) => `<a href="${url}"${atual(id)}>${nome}</a>`).join('')}
         <span class="topo__acoes">
-          <a class="botao botao--compacto botao--secundario" href="/achei.html"${atual('achei')}>Achei uma coisa</a>
           ${cta}
           ${sessao
             ? `<button type="button" class="botao botao--compacto botao--secundario" data-sair title="Terminar a sessão de ${seguro(primeiroNome)}">Sair</button>`

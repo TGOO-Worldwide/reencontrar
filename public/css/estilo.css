@@ -242,6 +242,13 @@ a:hover { text-decoration-thickness: 2px; }
 .topo__nome { font-size: 16px; line-height: 24px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
 .topo__nav { display: none; }
 .topo__cta { white-space: nowrap; }
+/* Telemóvel pequeno: os dois botões do topo usam o rótulo curto («Perdi» / «Achei») para caberem lado a lado */
+.topo__cta-curto { display: none; }
+@media (max-width: 599px) {
+  .topo__cta-longo { display: none; }
+  .topo__cta-curto { display: inline; }
+  .topo__barra > .topo__cta { padding: 0 var(--e-3); }
+}
 .topo__menu-botao.botao { flex: none; width: var(--alvo-toque); min-height: var(--alvo-toque); padding: 0; }
 .topo__menu-botao[aria-expanded="true"] .topo__icone-abrir, .topo__menu-botao[aria-expanded="false"] .topo__icone-fechar { display: none; }
 .topo__painel {
@@ -324,6 +331,14 @@ a:hover { text-decoration-thickness: 2px; }
 .botao--perigo.botao--secundario, .botao--perigo.botao--texto { background: transparent; color: var(--perigo); }
 .botao--perigo.botao--secundario { border-color: var(--perigo); }
 .botao--perigo.botao--secundario:hover, .botao--perigo.botao--texto:hover { background: var(--estado-erro-fundo); }
+/* «Achei uma coisa»: o mesmo peso do botão verde, mas noutra cor, para as duas ações não se confundirem */
+.botao--azul { background: var(--brand-navy); color: #fff; }
+.botao--azul:hover { background: var(--brand-navy-hover); }
+.botao--azul:active { background: var(--ink); }
+/* Sobre fundos escuros (hero): botão branco cheio */
+.botao--claro { background: var(--canvas); color: var(--ink); }
+.botao--claro:hover { background: var(--surface); }
+.botao--claro:active { background: var(--surface-ativo); }
 .botao--compacto { min-height: 40px; padding: 0 var(--e-4); font-size: 14px; line-height: 20px; }
 .botao--compacto.botao--texto { padding: 0 var(--e-2); }
 .botao--largo { width: 100%; }
